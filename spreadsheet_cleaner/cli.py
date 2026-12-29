@@ -340,10 +340,11 @@ def prepare(
         target = load_schema(schema)
         the_recipe = load_recipe(recipe) if recipe and not no_clean else None
         table = _load(file, sheet=sheet)
-        removed = 0
+        removed = others = 0
         if not no_clean:
             result = _clean_table(table, recipe=the_recipe)
-            removed = len(result.changelog.removed_rows)
+            removed = result.changelog.duplicates_removed
+            others = len(result.changelog.removed_rows) - removed
             total = table.rows
             table = result.as_table()
         else:
@@ -359,7 +360,8 @@ def prepare(
     typer.secho(f"  {file.name} -> '{target.target}'", bold=True)
     typer.secho(f"  {ready:,} row(s) ready to load, {bad:,} to fix",
                 fg=typer.colors.GREEN if bad == 0 else typer.colors.YELLOW)
-    typer.echo(f"  row check: {total:,} in = {ready:,} ready + {bad:,} to fix + {removed:,} duplicates removed")
+    typer.echo(f"  row check: {total:,} in = {ready:,} ready + {bad:,} to fix + {removed:,} duplicates removed"
+               + (f" + {others:,} rows that are not records" if others else ""))
     for reason, count in prepared.reasons[:10]:
         typer.echo(f"    {count:>6}  {reason}")
     if prepared.empty_fields:

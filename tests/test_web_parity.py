@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 import yaml
 from openpyxl import Workbook
+from openpyxl.styles import Color, PatternFill
 
 from spreadsheet_cleaner.clean import clean_table
 from spreadsheet_cleaner.clean.recipe import Recipe, default_recipe
@@ -36,7 +37,7 @@ POOL = {
              "05-Mar-2021", "2021-03-14 08:30:00", "3/4/2021 9:05", "March 2020", "15.06.2019",
              "02/30/2021", "1/13/2021", "3/4/55", "soon", "", "2024-01-05 08:30:00.250", "2024-01-05T08:30:00Z", "2021/7/9", "Sept 4 2020"],
     "amount": ["$1,250.00", "12,50", "1.234,56", "(75.00)", "980.5", "0", "-3", "\u20ac40", "n/a",
-               "1.23457E+11", "5%", "1 200", "abc", "", "#N/A", "#DIV/0!"],
+               "1.23457E+11", "5%", "1 200", "abc", "", "#N/A", "#DIV/0!", "48k", "$1.5K", "USD 1,200", "900 usd", "(EUR 75.00)"],
     "code": ["08102", "8102", "00007", "19103", "7", "K1A 0B1", ""],
     "company": ["Harbor & Vale LLC", "HARBOR & VALE LLC", "Vale & Harbor LLC", "Harbor & Vale, LLC",
                 "Cedar Loop Clinic", "Cedar Loop Clinc", "Caf\u00e9 Luna", "Cafe Luna",
@@ -89,6 +90,50 @@ SCHEMA = {
 }
 
 
+HAND_KEPT_STEPS = [
+    {"type": "remove_extra_rows", "columns": "all", "lone": True},
+    {"type": "add_row_colors", "columns": "all", "into": "row_color"},
+    {"type": "normalize_case", "columns": "all", "mode": "consistent"},
+    {"type": "normalize_numbers", "columns": ["Amount"]},
+]
+
+
+def _hand_kept(path: Path, rng: random.Random) -> Path:
+    """A list the way people keep them: headings, totals, notes, colors, habits."""
+    names = ["Deal ID", "Company ID", "Deal Name", "Stage", "Role", "Amount", "Account Owner"]
+    stages = ["Closed Won", "Closed Lost", "Negotiation", "NEGOTIATION", "Marketing Qualified Lead", "MQL", "WON!!",
+              "Won", "Qualified", "Not Qualified"]
+    roles = ["VP of Sales", "VP, Sales", "V.P. Sales", "Office Manager", "Office Mgr", "Technology", "Tech", "NJ", "nj"]
+    owners = ["Dana Reyes", "D. Reyes", "Sam Ortiz", "SAM ORTIZ", "Lee van Dorn"]
+    fills = [PatternFill("solid", fgColor="FFFF00"), PatternFill("solid", fgColor=Color(theme=5, tint=0.4)),
+             PatternFill("solid", fgColor=Color(indexed=11)), PatternFill("solid", fgColor=Color(theme=0, tint=-0.2)),
+             PatternFill("solid", fgColor="C6E0B4")]
+    book = Workbook()
+    sheet = book.active
+    sheet.append(["Pipeline"])
+    sheet.append(names)
+    for i in range(rng.randint(12, 60)):
+        kind = rng.random()
+        if kind < 0.06:
+            sheet.append([rng.choice(["East region", "Q3 deals", "C-9", "2024"])])
+        elif kind < 0.1:
+            sheet.append([rng.choice([None, "Total"]), None, None, rng.choice(["Subtotal", "Total for East"]), None, 1200.5])
+        elif kind < 0.14:
+            sheet.append(names)
+        else:
+            sheet.append([f"D-{1000 + i}", f"C-{rng.randint(1, 9)}", rng.choice(["Hollis Foods - Renewal", "Dana Reyes"]),
+                          rng.choice(stages), rng.choice(roles),
+                          rng.choice([1200, 980.5, "48k", "USD 1,200", "$1.5K", "\u20ac40" if rng.random() < 0.1 else 7]),
+                          rng.choice(owners)])
+        if rng.random() < 0.15:
+            fill = rng.choice(fills)
+            for cell in sheet[sheet.max_row][:rng.randint(1, 7)]:
+                cell.fill = fill
+    sheet.append(["Prepared by the sales team, do not edit"])
+    book.save(path)
+    return path
+
+
 def _write(path: Path, rows: list[list[str]]) -> str:
     with path.open("w", newline="", encoding="utf-8") as fh:
         csv.writer(fh).writerows(rows)
@@ -114,6 +159,9 @@ def _jobs(tmp: Path, fuzz: int = FUZZ_FILES) -> list[dict]:
     book.save(tmp / "book.xlsx")
     jobs.append({"file": str(tmp / "book.xlsx"), "xlsx_out": str(tmp / "echo.xlsx")})
 
+    jobs += [{"file": str(_hand_kept(tmp / f"list_{n}.xlsx", random.Random(n)))} for n in range(max(4, fuzz // 3))]
+    jobs += [{"file": j["file"], "steps": HAND_KEPT_STEPS} for j in jobs[3:]]
+
     rng = random.Random(7)
     for n in range(fuzz):
         names = list(POOL)
@@ -130,6 +178,7 @@ def _python(job: dict, tmp: Path) -> dict:
     recipe = Recipe.from_dict({"steps": job["steps"]}) if "steps" in job else default_recipe(report)
     result = clean_table(table, recipe)
     out = {
+        "colors": {str(k): v for k, v in table.row_colors.items()},
         "header": table.header_row, "cols": list(table.frame.columns), "rows": table.frame.values.tolist(),
         "nums": table.row_numbers, "blank": table.blank_rows_ignored, "grade": report.grade,
         "types": [c.inferred_type for c in report.columns],
@@ -140,7 +189,7 @@ def _python(job: dict, tmp: Path) -> dict:
             "cols": list(result.frame.columns), "rows": result.frame.values.tolist(), "nums": result.row_numbers,
             "cells": sorted([c.source_row, c.column, c.before, c.after, c.step] for c in result.changelog.cells),
             "records": [[r.step, r.column, r.changed, r.detail] for r in result.changelog.records],
-            "removed": [[r.source_row, r.kept_row] for r in result.changelog.removed_rows],
+            "removed": [[r.source_row, r.kept_row, r.reason] for r in result.changelog.removed_rows],
         },
         "near": sorted([table.row_numbers[p.row_a - 1], table.row_numbers[p.row_b - 1], p.similarity]
                        for p in find_near_duplicates(table.frame).pairs),

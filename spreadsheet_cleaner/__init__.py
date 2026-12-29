@@ -50,7 +50,7 @@ from spreadsheet_cleaner.validate import (
     validate_file,
 )
 
-__version__ = "0.5.1"
+__version__ = "0.5.2"
 
 
 def profile(path: str | Path, *, sheet: str | None = None) -> QualityReport:

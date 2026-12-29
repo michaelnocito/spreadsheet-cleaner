@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <!--
-Spreadsheet Cleaner, browser version, v0.5.1
+Spreadsheet Cleaner, browser version, v0.5.2
 Built from web/src by web/build.py in github.com/michaelnocito/spreadsheet-cleaner. Edit there, then rebuild.
 Copyright (c) 2026 Michael Nocito. MIT License.
 
@@ -18,6 +18,7 @@ Skipped: Analytics, because this page promises that nothing leaves the device.
 Skipped: saving work in the browser, because the files can hold private records. The setup file does that job.
 
 Changelog
+- 0.5.2 (2026-12-28): rows that are not records come out, capitals follow the column, 48k and 48000 USD become numbers, row colors and short forms are found, and a field can be checked against another file.
 - 0.5.1 (2026-12-28): Excel errors are reported, long IDs and fractions of a second are kept, and client text cannot run as a formula.
 - 0.5.0 (2026-12-28): first browser version.
 
@@ -123,7 +124,7 @@ details.fold>div{padding:0 16px 14px;display:grid;gap:10px}
 .map{display:grid;gap:10px}.fieldrow{border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px}.fieldrow .top{display:flex;justify-content:space-between;gap:8px;align-items:center}.fieldrow h3{font-size:16px;overflow-wrap:anywhere}
 .fieldrow details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--tdeep);font-weight:600;font-size:15px}.fieldrow details>div{display:grid;gap:12px;padding-bottom:6px}
 .vals{display:grid;gap:6px;max-height:340px;overflow:auto;padding:3px}.vals div{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;font-size:15px}.vals div>span{overflow-wrap:anywhere}.vals small{color:var(--muted)}
-.tally{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tally div{background:var(--tile);border-radius:14px;padding:12px;display:grid}.tally b{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1}.tally span{font-size:14px;color:var(--ink)}
+.tally{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tally.four{grid-template-columns:repeat(2,1fr)}.tally div{background:var(--tile);border-radius:14px;padding:12px;display:grid}.tally b{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1}.tally span{font-size:14px;color:var(--ink)}
 .dl{display:grid;gap:8px}.dl button:not(.btn){display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 16px;min-height:56px}.dl button:not(.btn):hover{border-color:var(--fb)}.dl b{display:block;font-weight:700}.dl span span{color:var(--muted);font-size:14px;display:block}.dl i{font-style:normal;font-weight:600;color:var(--tdeep);font-size:15px;flex:none}
 .seg{display:inline-flex;background:var(--chipbg);border-radius:99px;padding:3px}.seg button{white-space:nowrap;border:0;background:none;border-radius:99px;min-height:38px;padding:4px 14px;font-weight:600;font-size:15px;color:var(--muted)}.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
 
@@ -161,8 +162,8 @@ body.on{height:100vh;overflow:hidden;display:grid;grid-template-rows:auto auto 1
 </header>
 <div class="palette" id="palette" role="group" aria-label="Colors and light mode" hidden></div>
 <main id="main" tabindex="-1"></main>
-<footer class="foot"><nav aria-label="Site"><ul><li><a href="https://michaelnocito.github.io/">Home</a></li><li><a href="../">About this tool</a></li><li><a href="https://michaelnocito.github.io/privacy.html">Privacy</a></li><li><a href="https://michaelnocito.github.io/analyst-prep-kit/contact.html">Contact</a></li><li><a href="index.html" download="Spreadsheet-Cleaner_v0.5.1.html">Save a copy to use offline</a></li></ul></nav>
-<p>This page counts no visits and cannot send your file anywhere. The sample names and data are made up.</p><p>&copy; 2026 Michael Nocito. v0.5.1. Art: Fluent Emoji by Microsoft (MIT).</p></footer>
+<footer class="foot"><nav aria-label="Site"><ul><li><a href="https://michaelnocito.github.io/">Home</a></li><li><a href="../">About this tool</a></li><li><a href="https://michaelnocito.github.io/privacy.html">Privacy</a></li><li><a href="https://michaelnocito.github.io/analyst-prep-kit/contact.html">Contact</a></li><li><a href="index.html" download="Spreadsheet-Cleaner_v0.5.2.html">Save a copy to use offline</a></li></ul></nav>
+<p>This page counts no visits and cannot send your file anywhere. The sample names and data are made up.</p><p>&copy; 2026 Michael Nocito. v0.5.2. Art: Fluent Emoji by Microsoft (MIT).</p></footer>
 <div id="live" class="sr" role="status" aria-live="polite"></div>
 <input type="file" id="file" class="sr" tabindex="-1" aria-hidden="true" accept=".csv,.tsv,.txt,.xlsx,.xlsm">
 <script id="engine">/* A small .xlsx reader and writer with no dependencies.
@@ -212,6 +213,15 @@ const XLSXLite = (() => {
   const colIndex = ref => { let n = 0; for (const c of ref) { const k = c.charCodeAt(0); if (k < 65 || k > 90) break; n = n * 26 + k - 64; } return n - 1; };
   const texts = xml => [...xml.replace(/<rPh[\s\S]*?<\/rPh>/g, '').matchAll(/<(?:\w+:)?t(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?t>)/g)].map(m => unesc(m[1] || '')).join('');
 
+  /* The word for a cell's fill color, or '' for none and white. */
+  function fillName(xml, theme) {
+    if (attr((/<(?:\w+:)?patternFill[^>]*>/.exec(xml) || [''])[0], 'patternType') !== 'solid') return '';
+    const c = (/<(?:\w+:)?fgColor[^>]*>/.exec(xml) || [''])[0].replace(/\/?>$/, ' '), rgb = attr(c, 'rgb'), no = attr(c, 'theme');
+    if (attr(c, 'indexed') !== null) return 'colored';
+    if (no !== null) return SC.colorName(theme[+no] || '') || (+(attr(c, 'tint') || 0) < 0 ? 'gray' : '');
+    return attr(c, 'auto') !== null ? 'colored' : SC.colorName((rgb || '00000000').slice(-6));
+  }
+
   async function read(bytes, wanted) {
     let get; try { get = await unzip(bytes); } catch (e) { throw e instanceof SC.LoadError ? e : fail(); }
     const book = await get('xl/workbook.xml'), rels = await get('xl/_rels/workbook.xml.rels'); if (!book || !rels) throw fail();
@@ -222,16 +232,19 @@ const XLSXLite = (() => {
     const d1904 = /^(1|true)$/.test(attr((/<(?:\w+:)?workbookPr\s[^>]*>/.exec(book) || [''])[0], 'date1904') || '');
     const shared = []; const ss = await get('xl/sharedStrings.xml'); if (ss) for (const m of ss.matchAll(/<(?:\w+:)?si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?si>)/g)) shared.push(texts(m[1] || ''));
     const st = await get('xl/styles.xml') || '', codes = {}; for (const m of st.matchAll(/<(?:\w+:)?numFmt\s[^>]*>/g)) codes[attr(m[0], 'numFmtId')] = attr(m[0], 'formatCode');
-    const xfs = ((/<(?:\w+:)?cellXfs[\s\S]*?<\/(?:\w+:)?cellXfs>/.exec(st) || [''])[0].match(/<(?:\w+:)?xf[\s/>][^>]*/g) || []).map(x => { const id = +(attr(x, 'numFmtId') || 0), code = codes[id]; return { date: isDateFormat(id, code), pad: code && /^0{2,}$/.test(code) ? code.length : 0 }; });
+    const th = st ? await get('xl/theme/theme1.xml') || '' : '', theme = ['lt1', 'dk1', 'lt2', 'dk2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6'].map(k => (new RegExp(`<a:${k}>\\s*<a:(?:srgbClr val|sysClr [^>]*lastClr)="([0-9A-Fa-f]{6})"`).exec(th) || ['', ''])[1]);
+    const fills = ((/<(?:\w+:)?fills[\s>][\s\S]*?<\/(?:\w+:)?fills>/.exec(st) || [''])[0].match(/<(?:\w+:)?fill>[\s\S]*?<\/(?:\w+:)?fill>|<(?:\w+:)?fill\/>/g) || []).map(f => fillName(f, theme));
+    const xfs = ((/<(?:\w+:)?cellXfs[\s\S]*?<\/(?:\w+:)?cellXfs>/.exec(st) || [''])[0].match(/<(?:\w+:)?xf[\s/>][^>]*/g) || []).map(x => { const id = +(attr(x, 'numFmtId') || 0), code = codes[id]; return { date: isDateFormat(id, code), pad: code && /^0{2,}$/.test(code) ? code.length : 0, fill: fills[+(attr(x, 'fillId') || 0)] || '' }; });
     let path = target[pick.id].replace(/^\//, ''); if (!path.startsWith('xl/')) path = 'xl/' + path;
     const xml = await get(path); if (xml === null) throw fail();
-    const rows = [];
+    const rows = [], colors = new Map();
     for (const r of xml.matchAll(/<(?:\w+:)?row(\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
       const no = +(attr(r[1] || '', 'r') || rows.length + 1); while (rows.length < no - 1) rows.push([]);
       const row = [];
       for (const c of (r[2] || '').matchAll(/<(?:\w+:)?c(\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
         const a = c[1] || '', ref = attr(a, 'r'), j = ref ? colIndex(ref) : row.length, type = attr(a, 't') || 'n', inner = c[2] || '';
         while (row.length < j) row.push('');
+        const fill = (xfs[+(attr(a, 's') || 0)] || {}).fill; if (fill) { if (!colors.has(no)) colors.set(no, new Map()); colors.get(no).set(j, fill); }
         const v = /<(?:\w+:)?v(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?v>/.exec(inner), raw = v ? unesc(v[1]) : ''; let out = '';
         if (type === 's') out = shared[+raw] ?? ''; else if (type === 'inlineStr') out = texts(inner); else if (type === 'str' || type === 'd') out = raw; else if (type === 'b') out = raw === '' ? '' : raw === '1' ? 'True' : 'False'; else if (type === 'e') out = raw;
         else if (raw !== '') { const n = +raw, f = xfs[+(attr(a, 's') || 0)] || {}; out = isNaN(n) ? raw : !f.date && !f.pad && /^-?\d+$/.test(raw) ? BigInt(raw).toString() : f.date ? serial(n, d1904) : f.pad && n >= 0 && Number.isInteger(n) ? (/^\d+$/.test(raw) ? BigInt(raw).toString() : numberText(n)).padStart(f.pad, '0') : numberText(n); }
@@ -239,7 +252,7 @@ const XLSXLite = (() => {
       }
       rows.push(row);
     }
-    return { rows, sheets, sheet: pick.name };
+    return { rows, sheets, sheet: pick.name, colors };
   }
 
   const CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })();
@@ -279,7 +292,7 @@ const XLSXLite = (() => {
    Web Worker or in Node. */
 const SC = (() => {
   'use strict';
-  const VERSION = '0.5.1';
+  const VERSION = '0.5.2';
 
   // ---- text ------------------------------------------------------------------
   const WS = '[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
@@ -417,8 +430,20 @@ const SC = (() => {
     return mf && df ? 'mixed' : mf ? 'month_first' : df ? 'day_first' : 'unknown';
   }
   const isScientific = v => /^-?\d(?:\.\d+)?[eE]\+\d{1,3}$/.test(strip(v));
+  const CODES = 'USD|CAD|AUD|NZD|EUR|GBP|JPY|CHF|INR|MXN|SEK|NOK|DKK|SGD|HKD|ZAR|BRL|PLN';
+  const CODE_RE = new RegExp(`^(-?\\(?)(?:${CODES}|US)[\\s]*(?=[-$\\u20ac\\u00a3\\u00a5\\d.(])|(?<=[\\d.)])[\\s]*(?:${CODES})(?=\\)?$)`, 'gi');
+  const dropCode = v => v.replace(CODE_RE, (m, a) => a || '');
+  /* An amount written short, like 48k or $1.5K. */
+  const isThousands = v => /^\(?-?[$\u20ac\u00a3\u00a5]?\s*-?\d[\d,]*(?:\.\d+)?\s*[kK]\)?$/.test(dropCode(strip(v)));
+  function expandThousands(value) {
+    const v = cleanNumber(dropCode(strip(value)).replace(/k/gi, '')), neg = v.startsWith('-'), [a, b = ''] = v.replace('-', '').split('.');
+    const whole = (a + b.padEnd(3, '0').slice(0, 3)).replace(/^0+(?=\d)/, ''), rest = b.slice(3).replace(/0+$/, '');
+    return (neg ? '-' : '') + whole + (rest ? '.' + rest : '');
+  }
+  const SYMBOL = [['$', 'USD'], ['\u20ac', 'EUR'], ['\u00a3', 'GBP'], ['\u00a5', 'JPY']];
+  const currencyOf = v => { const m = new RegExp(`(?<![A-Za-z])(${CODES})(?![A-Za-z])`, 'i').exec(v); return m ? m[1].toUpperCase() : (SYMBOL.find(s => v.includes(s[0])) || ['', ''])[1]; };
   function cleanNumber(value) {
-    let v = strip(value);
+    let v = strip(dropCode(strip(value)));
     const neg = v.startsWith('(') && v.endsWith(')');
     if (neg) v = v.slice(1, -1);
     v = v.replace(/[$\u20ac\u00a3\u00a5% \u00a0\u202f]/g, '');
@@ -553,21 +578,120 @@ const SC = (() => {
   /* bytes -> table. opts: {sheet, headerRow} */
   async function load(bytes, name, opts = {}) {
     const ext = (/\.[^.]+$/.exec(name.toLowerCase()) || [''])[0];
-    let rows, sheets = [], sheet = null;
+    let rows, sheets = [], sheet = null, colors = null;
     if (['.csv', '.tsv', '.txt'].includes(ext)) {
       const text = decode(bytes);
       if (strip(text) === '') throw new LoadError(`The file appears to be empty: ${name}`);
       rows = parseCsv(text, pickDelimiter(text));
     } else if (['.xlsx', '.xlsm', '.xls'].includes(ext)) {
       if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new LoadError(`${name} is password protected or saved in the old .xls format. Open it in Excel, remove the password, and save it as .xlsx.`);
-      ({ rows, sheets, sheet } = await XLSXLite.read(bytes, opts.sheet));
+      ({ rows, sheets, sheet, colors } = await XLSXLite.read(bytes, opts.sheet));
     } else throw new LoadError(`This file type (${ext || 'none'}) is not supported. Use a .csv, .tsv, .txt, or .xlsx file.`);
     if (opts.headerRow && opts.headerRow > Math.max(rows.length, 1)) throw new LoadError(`Header row ${opts.headerRow} is outside the file (${rows.length} rows).`);
     const t = shape(rows, opts.headerRow ? opts.headerRow - 1 : detectHeader(rows));
-    return Object.assign(t, { name, sheet, sheets });
+    const extra = new Set(colors && colors.size ? extraRows(t.cols, t.rows).filter(r => r.sure).map(r => r.i) : []);
+    return Object.assign(t, { name, sheet, sheets, colors: colors ? meaningfulColors(colors, t.nums.filter((_, i) => !extra.has(i))) : new Map() });
+  }
+
+  // ---- rows that are not records ---------------------------------------------
+  const TOTAL_RE = /^(?:(?:(?:grand|sub|running|report|overall)[\s-]*)?totals?(?:\s*:[^]*|\s+(?:for|of)(?![\p{L}\p{N}_])[^]*)?|[^]*(?<![\p{L}\p{N}_])(?:sub-?)?totals?\s*:?)$/iu;
+  const shapeOf = v => v.replace(/[0-9]+/g, '9').replace(/\p{L}+/gu, 'A');
+  /* Repeated headers, totals, headings and notes. Only the sure ones are removed by the safe fixes. */
+  function extraRows(cols, rows) {
+    const names = cols.map(c => cf(strip(c.replace(/\.\d+$/, '')))), cells = rows.map(r => r.map(strip)), filled = cells.map(r => r.filter(Boolean).length);
+    const usual = [...filled].sort((a, b) => a - b)[Math.floor(filled.length / 2)] || 0, found = [], usualShape = new Map();
+    const shapeAt = j => {
+      if (!usualShape.has(j)) {
+        const c = count(cells.filter((r, i) => filled[i] * 2 >= usual && r[j]).map(r => shapeOf(r[j]))); let top = ['', 0], all = 0;
+        for (const e of c) { all += e[1]; if (e[1] > top[1] || (e[1] === top[1] && e[0] > top[0])) top = e; }
+        usualShape.set(j, top[0].includes('9') && top[1] * 10 >= 7 * all ? top[0] : null);
+      }
+      return usualShape.get(j);
+    };
+    let last = -1; filled.forEach((n, i) => { if (n * 2 >= usual) last = i; });
+    cells.forEach((row, i) => {
+      const n = filled[i], same = row.filter((v, j) => v && cf(v) === names[j]).length;
+      if (same >= 2 && same * 5 >= n * 4) return found.push({ i, kind: 'repeated header', sure: true });
+      if (usual < 3 || n >= usual) return;
+      if (n >= 2) {
+        const others = row.filter(v => v && !TOTAL_RE.test(v)), numeric = others.filter(isNumber);
+        if (others.length < n && numeric.length && (n <= Math.max(2, Math.floor(usual / 2)) || numeric.length === others.length)) found.push({ i, kind: 'total', sure: true });
+        return;
+      }
+      const j = row.findIndex(Boolean), v = row[j], s = shapeAt(j);
+      found.push({ i, kind: i < last ? 'section heading' : 'note', sure: s !== null && shapeOf(v) !== s && (/\s/.test(v) || !/\p{Nd}/u.test(v)) });
+    });
+    return found;
+  }
+  const describeRows = found => ['repeated header', 'total', 'section heading', 'note'].map(k => [k, found.filter(r => r.kind === k).length]).filter(x => x[1]).map(([k, n]) => `${n} ${k}${n === 1 ? '' : 's'}`).join(', ');
+
+  // ---- cell colors -------------------------------------------------------------
+  function colorName(rgb) {
+    if (!/^[0-9A-Fa-f]{6}$/.test(rgb)) return 'colored';
+    const [r, g, b] = [0, 2, 4].map(i => parseInt(rgb.slice(i, i + 2), 16)), top = Math.max(r, g, b), low = Math.min(r, g, b), span = top - low;
+    if (low >= 250) return '';
+    if (span < 18) return top >= 40 ? 'gray' : 'black';
+    const hue = top === r ? (60 * (g - b) / span + 360) % 360 : top === g ? 60 * (b - r) / span + 120 : 60 * (r - g) / span + 240;
+    return ([[15, 'red'], [42, 'orange'], [70, 'yellow'], [165, 'green'], [200, 'teal'], [255, 'blue'], [290, 'purple'], [345, 'pink']].find(x => hue < x[0]) || [0, 'red'])[1];
+  }
+  /* cells: row -> Map(column -> color). Colors on most of a column, most rows, or every other row only decorate. */
+  function meaningfulColors(cells, nums) {
+    const total = nums.length, inCol = new Map(), named = new Map(), spots = new Map(); if (!total) return named;
+    for (const r of nums) for (const [c, name] of cells.get(r) || []) { const k = c + '|' + name; inCol.set(k, (inCol.get(k) || 0) + 1); }
+    for (const r of nums) {
+      const c = count([...(cells.get(r) || [])].filter(([c, name]) => inCol.get(c + '|' + name) * 2 <= total).map(x => x[1]));
+      if (c.size) named.set(r, [...c].sort(by(x => -x[1], x => x[0]))[0][0]);
+    }
+    nums.forEach((r, i) => { if (named.has(r)) spots.set(named.get(r), [...(spots.get(named.get(r)) || []), i]); });
+    for (const at of spots.values()) {
+      const gaps = at.slice(1).map((b, i) => b - at[i]);
+      if (at.length * 2 > total || (at.length >= 4 && gaps.filter(g => g === 2).length * 10 >= 7 * gaps.length)) at.forEach(i => named.delete(nums[i]));
+    }
+    return named;
   }
 
   // ---- similar values --------------------------------------------------------
+  const SMALL_WORDS = new Set(['of', 'the', 'and', 'for', 'a', 'an']);
+  function shortWords(value) {
+    const out = []; let run = '';
+    for (const w of [...(fold(value.replace(/^\p{Nd}+\s*[-.)]\s*(?=\P{Nd})/u, '').replace(/[.'\u2019]/g, '')).match(/[a-z0-9]+/g) || []), '']) {
+      if (w.length === 1) { run += w; continue; }
+      if (run) out.push(run); run = ''; if (w) out.push(w);
+    }
+    return out;
+  }
+  function shortens(s, w) {
+    if (s === w) return true;
+    if (s.length >= w.length || s[0] !== w[0]) return false;
+    if (s.length === 1 || (s.length >= 3 && w.startsWith(s))) return true;
+    if (s.length < 3 || s[s.length - 1] !== w[w.length - 1]) return false;
+    let at = 0; for (const c of s) { at = w.indexOf(c, at) + 1; if (!at) return false; } return true;
+  }
+  function fits(s, l) {
+    if (!s.length) return true; if (!l.length) return false;
+    const h = s[0], n = h.length; if (shortens(h, l[0]) && fits(s.slice(1), l.slice(1))) return true;
+    const big = l.map((w, i) => i).filter(i => !SMALL_WORDS.has(l[i]));
+    if (n >= 2 && n <= 5 && big.length >= n && h === big.slice(0, n).map(i => l[i][0]).join('')) return fits(s.slice(1), l.slice(big[n - 1] + 1));
+    return SMALL_WORDS.has(l[0]) && fits(s, l.slice(1));
+  }
+  function isShortForm(short, long) {
+    const a = shortWords(short), b = shortWords(long), A = a.join(''), B = b.join(''), d = s => s.replace(/[^0-9]/g, '');
+    if (!A || !B || d(A) !== d(B)) return false;
+    return A === B || (A.length < B.length && !a.every(w => w.length === 1) && fits(a, b));
+  }
+  /* "Customer" and "Customer Success": whole words, so often two real values. */
+  const isPlainStart = (s, l) => { const a = shortWords(s), b = shortWords(l); return a.length < b.length && a.every((w, i) => w === b[i]); };
+  function linkShortForms(groups, counts, order) {
+    const size = groups.map(g => g.reduce((s, v) => s + counts.get(v), 0)), parent = groups.map((_, i) => i), out = new Map();
+    groups.forEach((g, i) => {
+      const f = groups.map((_, j) => j).filter(j => size[j] > size[i] && g.some(s => groups[j].some(w => isShortForm(s, w) && (size[i] * 4 <= size[j] || !isPlainStart(s, w)))));
+      if (f.length === 1) parent[i] = f[0];
+    });
+    const root = i => { while (parent[i] !== i) i = parent[i]; return i; };
+    groups.forEach((_, i) => { if (!out.has(root(i))) out.set(root(i), []); });
+    groups.map((_, i) => i).sort((a, b) => size[b] - size[a] || a - b).forEach(i => out.get(root(i)).push(...[...groups[i]].sort(order)));
+    return [...out.values()];
+  }
   function groupSimilar(values, typos = true) {
     const counts = count(values.map(strip).filter(Boolean));
     if (counts.size < 2 || counts.size > 600) return [];
@@ -589,10 +713,10 @@ const SC = (() => {
     });
     const merged = new Map();
     for (const k of keys) merged.set(home.get(k), [...(merged.get(home.get(k)) || []), ...byKey.get(k)]);
-    const groups = [];
-    for (const members of merged.values()) {
+    const groups = [], order = by(v => /[!?*#]/.test(v), v => -counts.get(v), v => v), link = typos && counts.size <= 80;
+    for (const members of link ? linkShortForms([...merged.values()], counts, order) : merged.values()) {
       if (new Set(members.map(cf)).size < 2) continue;
-      const ordered = [...members].sort(by(v => -counts.get(v), v => v));
+      const ordered = link ? members : [...members].sort(order);
       groups.push({ canonical: ordered[0], values: ordered, rows: ordered.reduce((s, v) => s + counts.get(v), 0) });
     }
     return groups.sort(by(g => -g.rows, g => g.canonical));
@@ -602,16 +726,30 @@ const SC = (() => {
   const DIMS = ['completeness', 'validity', 'conformity', 'consistency', 'uniqueness', 'structure'];
   const DIM_LABEL = { completeness: 'Completeness', validity: 'Validity', conformity: 'Conformity', consistency: 'Consistency', uniqueness: 'Uniqueness', structure: 'Structure', integrity: 'Integrity' };
   const RANK = { error: 0, warning: 1, info: 2 };
-  const KEY_HINTS = new Set(['id', 'code', 'key', 'email', 'uuid', 'guid', 'pk', 'account', 'acct', 'ssn']);
-  const looksLikeKey = n => { const l = n.toLowerCase(); return (l.match(/[a-z]+/g) || []).some(t => KEY_HINTS.has(t)) || l.replace(/ /g, '').endsWith('id'); };
+  const KEY_WORDS = new Set(['id', 'ids', 'key', 'code', 'uuid', 'guid', 'pk', 'ssn']);
+  const KEY_NAME = /\b(?:account|acct|record|rec|customer|client|employee|member|invoice|order|case|deal|contact|vendor) (?:no|num|number)$|^(?:account|acct)$/;
+  const NOT_ID = /(?:paid|valid|void|grid|bid|mid|raid|said|solid|liquid|hybrid|covid|kid|lid|rapid|android|aid|fluid)$/;
+  const looksLikeKey = n => { const w = nameWords(n); return w.split(' ').some(t => KEY_WORDS.has(t)) || KEY_NAME.test(w) || (w.endsWith('id') && !NOT_ID.test(w)); };
+  const NAME_PART = "(?:(?![a-z])\\p{L}\\p{L}*(?:['\u2019-]\\p{L}+)*\\.?|(?:de|la|le|van|von|der|den|di|da|del|dos|bin|al|el|y|ten|ter)(?![\\p{L}\\p{N}_]))";
+  const PERSON = new RegExp(`^${NAME_PART}(?:,?\\s+${NAME_PART}){1,4}$`, 'u'), COMPANY = /(?<![\p{L}\p{N}_])(?:llc|inc|corp|co|ltd|llp|plc|gmbh|company|group)(?![\p{L}\p{N}_])/iu;
+  const isPerson = v => PERSON.test(v.toUpperCase() === v || v.toLowerCase() === v ? v.replace(/\p{L}+/gu, cap) : v) && !COMPANY.test(v);
+  const PERSON_COLUMN = /\b(?:first|last|middle|given|family) ?names?\b|\b(?:fname|lname|surname|forename)\b/;
   const pct = x => `${Math.round(x * 100)}%`;
   const strayWs = v => v !== strip(v) || v.includes('  ');
   const show = v => '"' + v.replace(HIDDEN_G, c => `[U+${zfill(c.charCodeAt(0).toString(16).toUpperCase(), 4)}]`) + '"';
 
-  function profile(t) {
-    const issues = [], stats = {};
+  function profile(whole) {
+    const issues = [], stats = {}, extra = extraRows(whole.cols, whole.rows), gone = new Set(extra.filter(r => r.sure).map(r => r.i));
+    // Repeated headers and totals are reported, then left out, so they do not count as blanks or duplicates.
+    const t = gone.size ? { ...whole, rows: whole.rows.filter((_, i) => !gone.has(i)), nums: whole.nums.filter((_, i) => !gone.has(i)) } : whole;
     for (const d of DIMS) stats[d] = [0, 0];
     const add = (dimension, severity, code, title, detail, o = {}) => issues.push(Object.assign({ dimension, severity, code, title, detail, column: null, count: 0, samples: [], fix: null, safe: false }, o));
+    for (const sure of [true, false]) {
+      const f = extra.filter(r => r.sure === sure); if (!f.length) continue;
+      const samples = f.slice(0, 6).map(r => `Row ${whole.nums[r.i]}: ${[...whole.rows[r.i].filter(Boolean).join(' | ')].slice(0, 60).join('')}`);
+      if (sure) add('structure', 'error', 'extra_rows', `${f.length} row(s) are not records`, `Found ${describeRows(f)}. Counted as records, they would load as junk.`, { count: f.length, samples, fix: { type: 'remove_extra_rows', columns: 'all' }, safe: true });
+      else add('structure', 'warning', 'lone_values', `${f.length} row(s) hold one value and nothing else`, 'They may be headings or notes, or records that are missing the rest.', { count: f.length, samples, fix: { type: 'remove_extra_rows', columns: 'all', lone: true } });
+    }
     const n = t.rows.length;
     const raw = t.cols.map((_, j) => t.rows.map(r => r[j]).filter(v => !isMissing(v)));
     const columns = t.cols.map((name, j) => {
@@ -623,7 +761,7 @@ const SC = (() => {
     stats.completeness = [columns.reduce((s, c) => s + c.missing, 0), n * t.cols.length];
     for (const c of columns) {
       if (!c.missing || !c.total || !c.present) continue;
-      const key = looksLikeKey(c.name);
+      const key = looksLikeKey(c.name) || c.type === 'email';
       add('completeness', key ? 'error' : 'warning', 'missing', `${c.missing} missing value(s) in '${c.name}'`, `${pct(c.missing / c.total)} of this column is blank.` + (key ? ' It looks like a required identifier.' : ''), { column: c.name, count: c.missing });
     }
     let held = 0; const heldSamples = [];
@@ -638,12 +776,18 @@ const SC = (() => {
       add('validity', 'error', 'excel_errors', `${errs.length} cell(s) hold an Excel error, not a value`, 'A formula failed in the original file. Ask for the real values, or make them blank.', { count: errs.length, samples: [...new Set(errs)].slice(0, 6), fix: { type: 'blank_excel_errors', columns: 'all' } });
     }
 
+    let ownKey = null;
     columns.forEach((c, j) => {
       const s = c.stripped, r = raw[j], one = (o = {}) => Object.assign({ column: c.name }, o);
       // validity
       if (['integer', 'decimal', 'date', 'email', 'phone', 'boolean'].includes(c.type)) {
         stats.validity[1] += s.length;
-        const bad = c.inf.violations;
+        const amounts = c.type === 'integer' || c.type === 'decimal', bad = amounts ? c.inf.violations.filter(v => !isThousands(v)) : c.inf.violations;
+        if (amounts) {
+          const short = s.filter(isThousands), named = s.map(currencyOf), kinds = [...new Set(named.filter(Boolean))].sort();
+          if (short.length) { stats.conformity[0] += short.length; add('conformity', 'warning', 'short_amounts', `${short.length} amount(s) in '${c.name}' are written short`, '48k means 48000. A number field refuses it as written.', one({ count: short.length, samples: short.slice(0, 6), ...(kinds.length > 1 ? {} : { fix: { type: 'normalize_numbers', columns: [c.name] }, safe: true }) })); }
+          if (kinds.length > 1) add('consistency', 'error', 'mixed_currency', `'${c.name}' mixes ${kinds.length} currencies`, `Found ${kinds.join(', ')}. Taking the signs out would make them look the same, so this column is left as it is.`, one({ count: named.filter(Boolean).length, samples: s.filter((_, i) => named[i]).slice(0, 6) }));
+        }
         if (bad.length) {
           stats.validity[0] += bad.length;
           add('validity', c.confidence >= 0.8 ? 'error' : 'warning', 'wrong_type', `${bad.length} value(s) in '${c.name}' are not a valid ${c.type}`, `The column reads as ${c.type} (${pct(c.confidence)} of values), but these do not fit.`, one({ count: bad.length, samples: bad.slice(0, 6) }));
@@ -661,7 +805,7 @@ const SC = (() => {
       // consistency
       if (s.length && !['integer', 'decimal', 'date'].includes(c.type)) {
         if ((c.type === 'categorical' || c.type === 'text') && !looksLikeKey(c.name)) {
-          const groups = groupSimilar(s, c.type === 'categorical');
+          const groups = groupSimilar(s, c.type === 'categorical' && !PERSON_COLUMN.test(nameWords(c.name)));
           if (groups.length) {
             const counts = count(s), map = {}; let rows = 0;
             for (const g of groups) for (const v of g.values) if (v !== g.canonical) { map[v] = g.canonical; rows += counts.get(v); }
@@ -704,7 +848,7 @@ const SC = (() => {
       // full names
       const w = nameWords(c.name);
       if (/\b(fullname|name)\b/.test(w) && !/\b(first|last|middle|company|account|product|user|file)\b/.test(w) && !t.cols.some(o => /\b(last ?name|surname|lname)\b/.test(nameWords(o)))) {
-        const people = s.filter(v => /^\p{L}[^\d_@]*[\s,]+[^\d_@]+$/u.test(v));
+        const people = s.filter(isPerson);
         if (people.length >= Math.max(2, s.length * 0.8) && c.distinct / c.present >= 0.5) {
           const pre = ['name', 'full name', 'fullname'].includes(w) ? '' : c.name + ' ';
           add('structure', 'info', 'full_names', `'${c.name}' holds first and last names together`, 'Most target systems store them in separate fields.', one({ count: people.length, samples: people.slice(0, 6), fix: { type: 'split_column', columns: [c.name], mode: 'full_name', into: ['first_name', 'middle_name', 'last_name', 'suffix'].map(p => pre + p) } }));
@@ -713,9 +857,10 @@ const SC = (() => {
       // key uniqueness
       const mail = c.type === 'email';
       if (s.length && (looksLikeKey(c.name) || mail)) {
-        const k = mail ? s.map(cf) : s, counts = count(k), dup = k.length - counts.size;
-        stats.uniqueness[0] += dup; stats.uniqueness[1] += k.length;
-        if (dup) add('uniqueness', 'error', 'duplicate_key', mail ? `${dup} row(s) reuse an address already in '${c.name}'` : `'${c.name}' looks like an identifier but has ${dup} duplicate value(s)`, 'A key must be unique before it can load. Check that these are the same record before merging.', one({ count: dup, samples: [...counts].filter(x => x[1] > 1).map(x => x[0]).slice(0, 6), fix: { type: 'dedupe_rows', columns: 'all', keys: [c.name], keep: 'most_complete', merge: true } }));
+        // A column that repeats a lot is a link to another list, such as a company ID on every deal.
+        const k = mail ? s.map(cf) : s, counts = count(k), dup = k.length - counts.size, isKey = counts.size >= (mail ? 0.85 : ownKey ? 0.97 : j === 0 || nameWords(c.name) === 'id' ? 0.5 : 0.9) * k.length;
+        if (isKey) { if (!mail) ownKey = ownKey || c.name; stats.uniqueness[0] += dup; stats.uniqueness[1] += k.length; }
+        if (dup && isKey) add('uniqueness', 'error', 'duplicate_key', mail ? `${dup} row(s) reuse an address already in '${c.name}'` : `'${c.name}' looks like an identifier but has ${dup} duplicate value(s)`, 'A key must be unique before it can load. Check that these are the same record before merging.', one({ count: dup, samples: [...counts].filter(x => x[1] > 1).map(x => x[0]).slice(0, 6), fix: { type: 'dedupe_rows', columns: 'all', keys: [c.name], keep: 'most_complete', merge: true } }));
       }
     });
 
@@ -731,12 +876,19 @@ const SC = (() => {
     for (const c of empty) add('structure', 'warning', 'empty_column', `Column '${c}' is completely empty`, 'Drop it, or confirm it is expected to arrive empty.', { column: c, count: n, fix: { type: 'drop_empty_columns', columns: 'all' }, safe: true });
     if (unnamed.length) add('structure', 'info', 'no_header', `${unnamed.length} column(s) have no header`, 'Unlabeled columns are hard to map to a target field.', { count: unnamed.length, samples: unnamed.slice(0, 6) });
 
+    const hued = t.nums.filter(n => t.colors && t.colors.has(n));
+    if (hued.length && !t.cols.some((_, j) => t.rows.every((r, i) => r[j] === (t.colors.get(t.nums[i]) || '')))) {
+      const g = new Map(); for (const n of hued) g.set(t.colors.get(n), [...(g.get(t.colors.get(n)) || []), n]);
+      add('structure', 'warning', 'row_colors', `${hued.length} row(s) are colored and no column says why`, 'A load file has no colors, so that meaning would be lost. Ask what it stands for, or keep the color in a column.', { count: hued.length, samples: [...g].slice(0, 6).map(([c, r]) => `${c}: row ${r.slice(0, 8).join(', ')}${r.length > 8 ? ' ...' : ''}`), fix: { type: 'add_row_colors', columns: 'all', into: 'row_color' } });
+    }
+    if (gone.size) { stats.structure[0] += gone.size; stats.structure[1] += gone.size; }
+
     const scores = {}; for (const d of DIMS) scores[d] = stats[d][1] <= 0 ? 100 : Math.round(1000 * (1 - Math.min(1, stats[d][0] / stats[d][1]))) / 10;
     const score = Math.round(10 * DIMS.reduce((x, d) => x + scores[d], 0) / DIMS.length) / 10;
     const grade = score >= 95 ? 'A' : score >= 85 ? 'B' : score >= 70 ? 'C' : score >= 50 ? 'D' : 'F';
     for (const c of columns) { delete c.stripped; delete c.inf; }
     issues.sort((a, b) => RANK[a.severity] - RANK[b.severity] || b.count - a.count);
-    return { rows: n, cols: t.cols.length, columns, issues, scores, score, grade, errors: issues.filter(i => i.severity === 'error').length, warnings: issues.filter(i => i.severity === 'warning').length };
+    return { rows: whole.rows.length, cols: t.cols.length, columns, issues, scores, score, grade, errors: issues.filter(i => i.severity === 'error').length, warnings: issues.filter(i => i.severity === 'warning').length };
   }
 
   // ---- recipes ---------------------------------------------------------------
@@ -747,7 +899,8 @@ const SC = (() => {
     return s;
   }
   function defaultSteps(report) {
-    const found = new Set(report.issues.map(i => i.code)), names = f => report.columns.filter(f).map(c => c.name), steps = [];
+    const found = new Set(report.issues.map(i => i.code)), names = f => report.columns.filter(f).map(c => c.name), steps = [], mixed = new Set(report.issues.filter(i => i.code === 'mixed_currency').map(i => i.column));
+    if (found.has('extra_rows')) steps.push({ type: 'remove_extra_rows', columns: 'all' });
     if (found.has('broken_encoding')) steps.push({ type: 'fix_encoding', columns: 'all' });
     if (found.has('hidden_characters')) steps.push({ type: 'remove_hidden_characters', columns: 'all' });
     steps.push({ type: 'trim_whitespace', columns: 'all' });
@@ -755,7 +908,7 @@ const SC = (() => {
       const cols = report.columns.filter(c => c.type === 'date' && (c.order === 'unknown' ? 'month_first' : c.order) === order);
       if (cols.length) steps.push(Object.assign(dateStep(cols[0]), { columns: cols.map(c => c.name) }));
     }
-    const nums = names(c => ['integer', 'decimal'].includes(c.type) && !isPhoneName(c.name));
+    const nums = names(c => ['integer', 'decimal'].includes(c.type) && !isPhoneName(c.name) && !mixed.has(c.name));
     if (nums.length) steps.push({ type: 'normalize_numbers', columns: nums });
     const mail = names(c => c.type === 'email');
     if (mail.length) steps.push({ type: 'normalize_case', columns: mail, mode: 'lower' });
@@ -842,7 +995,35 @@ const SC = (() => {
   const dropCols = (t, js) => { for (const j of [...js].sort((a, b) => b - a)) { t.cols.splice(j, 1); for (const r of t.rows) r.splice(j, 1); } };
   const choose = (step, key, value, allowed) => { if (!allowed.includes(value)) throw new Error(`${step}: unknown ${key} '${value}'.`); return value; };
 
+  const caseStyle = v => v.toUpperCase() === v.toLowerCase() ? '' : v === v.toUpperCase() ? 'upper' : v === v.toLowerCase() ? 'lower' : 'mixed';
+  /* Each value votes once for how the column is written, so NEGOTIATION typed often cannot outvote names like "Closed Won". */
+  function caseMap(counts) {
+    const groups = new Map(), votes = { mixed: new Map(), upper: new Map(), lower: new Map() }, best = new Map();
+    for (const [v, n] of counts) { const k = cf(v), g = groups.get(k); if (g) g.push([v, n]); else groups.set(k, [[v, n]]); }
+    for (const g of groups.values()) { const total = g.reduce((s, x) => s + x[1], 0); for (const [v, n] of g) { const m = votes[caseStyle(v)]; if (m) m.set(total, (m.get(total) || 0) + n); } }
+    const share = {}; let house = 'mixed'; for (const s of Object.keys(votes)) { share[s] = [...votes[s].keys()].sort((a, b) => a - b).reduce((x, k) => x + votes[s].get(k) / k, 0); if (share[s] > share[house]) house = s; }
+    if (house === 'lower' && share.lower <= share.mixed + share.upper) house = share.mixed >= share.upper ? 'mixed' : 'upper';
+    for (const [k, g] of groups) {
+      let pool = g.filter(x => caseStyle(x[0]) === house);
+      if (house === 'mixed' && (g[0][0].match(/\p{L}/gu) || []).length <= 3 && !isBoolean(g[0][0])) pool = g.filter(x => caseStyle(x[0]) !== 'lower');
+      if (!pool.length) pool = g;
+      best.set(k, [...pool].sort(by(x => -x[1], x => x[0]))[0][0]);
+    }
+    return best;
+  }
+
   const STEPS = {
+    remove_extra_rows(t, cols, p, log) {
+      const extra = extraRows(t.cols, t.rows).filter(r => r.sure || p.lone); if (!extra.length) return;
+      const removed = extra.map(r => ({ row: t.nums[r.i], kept: null, reason: r.kind, i: r.i, values: [...t.rows[r.i]], cols: [...t.cols] })), gone = new Set(extra.map(r => r.i));
+      t.rows = t.rows.filter((_, i) => !gone.has(i)); t.nums = t.nums.filter((_, i) => !gone.has(i));
+      log({ column: null, changed: extra.length, samples: [], removed, detail: `Removed ${extra.length} row(s) that are not records: ${describeRows(extra)}.` });
+    },
+    add_row_colors(t, cols, p, log) {
+      const vals = t.nums.map(n => t.colors && t.colors.get(n) || ''), set = vals.filter(Boolean); if (!set.length) return;
+      const name = freeName(t, String(p.into || 'row_color')); insertCol(t, t.cols.length, name, vals);
+      log({ column: name, changed: set.length, detail: `Wrote each colored row's color into ${name}.`, samples: set.slice(0, 5).map(v => ['', v]) });
+    },
     trim_whitespace: simple(() => collapse, 'Trimmed and collapsed whitespace.'),
     remove_hidden_characters: simple(() => stripHidden, 'Removed zero-width and control characters.'),
     fix_encoding: simple(() => repairEncoding, 'Repaired accents and quotes broken by a wrong file encoding.'),
@@ -850,18 +1031,17 @@ const SC = (() => {
     blank_placeholders: simple(p => { const x = new Set((p.values || []).map(v => cf(strip(String(v))))); return v => isPlaceholder(v) || x.has(cf(strip(v))) ? '' : v; }, 'Turned placeholder text such as N/A into real blanks.'),
     pad_zeros: simple(p => v => isDigits(v) ? zfill(v, +(p.width ?? 5)) : v, p => `Restored leading zeros to ${p.width ?? 5} digits.`),
     normalize_state: simple(p => { const s = choose('normalize_state', 'format', p.format || 'code', ['code', 'name']); return v => formatState(v, s) || v; }, p => `Standardized US states to the ${p.format || 'code'}.`),
-    normalize_numbers: simple(() => v => isNumber(v) ? cleanNumber(v) : v, 'Stripped currency symbols and thousands separators.'),
+    normalize_numbers: simple(() => v => isThousands(v) ? expandThousands(v) : isNumber(v) ? cleanNumber(v) : v, 'Plain numbers: no currency signs or commas, and 48k as 48000.'),
     normalize_case(t, cols, p, log) {
       const mode = choose('normalize_case', 'mode', p.mode || 'consistent', ['consistent', 'upper', 'lower', 'title']);
       for (const j of cols) {
         let f = { upper: v => v.toUpperCase(), lower: v => v.toLowerCase(), title: titleCase }[mode];
         if (!f) {
-          const best = new Map();
-          for (const [v, c] of count(t.rows.map(r => r[j]).filter(Boolean))) { const k = cf(v), b = best.get(k); if (!b || c > b[1] || (c === b[1] && v < b[0])) best.set(k, [v, c]); }
-          f = v => best.get(cf(v))[0];
+          const best = caseMap(count(t.rows.map(r => r[j]).filter(Boolean)));
+          f = v => best.get(cf(v));
         }
         const rec = []; mapCol(t, j, f, rec);
-        if (rec.length) log({ column: t.cols[j], detail: mode === 'consistent' ? 'Standardized spelling/casing to the most common form.' : `Set case to ${mode}.`, ...rec[0] });
+        if (rec.length) log({ column: t.cols[j], detail: mode === 'consistent' ? 'Matched capital letters to the style the column uses.' : `Set case to ${mode}.`, ...rec[0] });
       }
     },
     normalize_dates(t, cols, p, log) {
@@ -1009,7 +1189,8 @@ const SC = (() => {
     if (lo !== null || hi !== null) { const x = cleanNumber(v); if (x !== '' && !isNaN(+x)) { if (lo !== null && +x < lo) out.push(`${f.name} is below the minimum of ${lo}: ${v}`); if (hi !== null && +x > hi) out.push(`${f.name} is over the maximum of ${hi}: ${v}`); } }
     return out;
   }
-  function prepare(t, schema) {
+  /* lists: field name -> Set of allowed values, for fields that must be in another file. */
+  function prepare(t, schema, lists = {}) {
     const F = schema.fields.map(f => schema.key && f.name === schema.key ? { ...f, required: true, unique: true } : f), empty = [];
     const cols = F.map(f => {
       const j = t.cols.indexOf(f.source ?? f.name), d = f.default === undefined || f.default === null ? '' : String(f.default), m = f.map || {}, own = k => Object.prototype.hasOwnProperty.call(m, k);
@@ -1021,7 +1202,8 @@ const SC = (() => {
     t.rows.forEach((_, i) => {
       const found = [], bad = new Set();
       F.forEach((f, k) => {
-        const v = cols[k][i], here = valueProblems(v, f);
+        const v = cols[k][i], here = valueProblems(v, f), list = Object.prototype.hasOwnProperty.call(lists, f.name) ? lists[f.name] : null;
+        if (list && v && !isExcelError(v) && !list.has(v)) here.push(`${f.name} is not in ${f.lookup.file}: ${v}`);
         if (where[k] && v && where[k].get(v).length > 1) here.push(`${f.name} is used more than once: ${v} (rows ${where[k].get(v).slice(0, 5).join(', ')})`);
         if (here.length) bad.add(k);
         for (const h of here) { found.push(h); const kind = h.split(':')[0]; reasons.set(kind, (reasons.get(kind) || 0) + 1); }
@@ -1049,23 +1231,24 @@ const SC = (() => {
   const unguard = v => /^'+[=@+\t\r-]/.test(v) ? v.slice(1) : v;
   const toCsv = (head, rows, review = false) => (review ? '\ufeff' : '') + [head, ...rows].map(r => r.length === 1 && String(r[0]) === '' ? '""' : r.map(v => csvCell(review ? guard(String(v)) : String(v))).join(',')).join('\n') + '\n';
 
-  return { VERSION, load, profile, defaultSteps, clean, STEPS, TYPES, DIMS, DIM_LABEL, suggestMapping, prepare, nearDuplicates, groupSimilar, count, toCsv, unguard, pyRegex, isExcelError, strip, LoadError,
+  return { VERSION, load, profile, defaultSteps, clean, STEPS, TYPES, DIMS, DIM_LABEL, suggestMapping, prepare, extraRows, isThousands, currencyOf, colorName, nearDuplicates, groupSimilar, count, toCsv, unguard, pyRegex, isExcelError, strip, LoadError,
     _t: { cleanNumber, readDate, strftime, dateOrder, repairEncoding, fingerprint, titleCase, splitName, splitCity, formatPhone, formatState, ratio, infer, isAmbiguousDate } };
 })();
 
 /* The sign-off report: one HTML file with its own styles and no scripts. */
-function buildReport({ file, before, after, clean, prep, target, near }) {
+function buildReport({ file, before, after, clean, prep, target, near, checked }) {
   const e = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const n = x => Number(x).toLocaleString('en-US'), when = new Date().toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' });
   const table = (head, rows) => rows.length ? `<div class="wrap"><table><thead><tr>${head.map(h => `<th scope="col">${e(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
-  const rowsIn = file.rows, gone = clean.removed.length;
+  const rowsIn = file.rows, gone = clean.removed.length, extra = clean.removed.filter(r => r.reason).length, copies = gone - extra, unchecked = target ? target.fields.filter(f => f.lookup && !(checked || []).includes(f.name)) : [];
   const verdict = prep ? (prep.fix.length ? `${n(prep.ready.length)} of ${n(rowsIn)} rows are ready to load. ${n(prep.fix.length)} need a fix first.` : `All ${n(prep.ready.length)} remaining rows are ready to load.`) : `Quality went from ${before.grade} (${Math.round(before.score)}) to ${after.grade} (${Math.round(after.score)}).`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Migration report: ${e(file.name)}</title>
 <style>:root{color-scheme:light}*{box-sizing:border-box}body{margin:0 auto;max-width:960px;padding:40px 24px;font:16px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;color:#203040;background:#fff}h1{font-size:34px;line-height:1.1;letter-spacing:-.035em;margin:0 0 8px}h2{font-size:21px;letter-spacing:-.02em;margin:36px 0 8px}p{margin:0 0 10px}.muted{color:#5a6b7a}.lead{font-size:20px;font-weight:700;background:#dff3fa;color:#0a5f78;border-radius:18px;padding:18px 20px;margin:22px 0}.wrap{overflow-x:auto;border:1px solid #e3e7ec;border-radius:14px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 12px;border-bottom:1px solid #eef1f4;vertical-align:top;overflow-wrap:anywhere}th{background:#f4f5f7;white-space:nowrap}tr:last-child td{border-bottom:0}.sign{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:20px}.sign div{border-bottom:1px solid #203040;height:52px;display:flex;align-items:end;color:#5a6b7a;font-size:14px}@media print{body{padding:0}h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body>
 <h1>Migration report</h1><p class="muted">${e(file.name)}${file.sheet ? `, sheet ${e(file.sheet)}` : ''}. ${e(when)}. Made with Spreadsheet Cleaner ${SC.VERSION}. The original file was not changed.</p>
 <p class="lead">${e(verdict)}</p>
-<h2>Row count check</h2>${prep ? table(['Rows in the file', 'Ready to load', 'To fix', 'Duplicates removed', 'Adds up'], [[n(rowsIn), n(prep.ready.length), n(prep.fix.length), n(gone), prep.ready.length + prep.fix.length + gone === rowsIn ? 'Yes' : 'No']]) : table(['Rows in the file', 'Rows after cleaning', 'Duplicates removed', 'Adds up'], [[n(rowsIn), n(clean.table.rows.length), n(gone), clean.table.rows.length + gone === rowsIn ? 'Yes' : 'No']])}
+<h2>Row count check</h2>${prep ? table(['Rows in the file', 'Ready to load', 'To fix', 'Duplicates removed', 'Not records', 'Adds up'], [[n(rowsIn), n(prep.ready.length), n(prep.fix.length), n(copies), n(extra), prep.ready.length + prep.fix.length + gone === rowsIn ? 'Yes' : 'No']]) : table(['Rows in the file', 'Rows after cleaning', 'Duplicates removed', 'Not records', 'Adds up'], [[n(rowsIn), n(clean.table.rows.length), n(copies), n(extra), clean.table.rows.length + gone === rowsIn ? 'Yes' : 'No']])}
+${unchecked.length ? `<p><b>Not checked:</b> ${unchecked.map(f => `${e(f.name)} against ${e(f.lookup.file)}`).join(', ')}. The file was not open.</p>` : ''}
 ${prep && prep.reasons.length ? `<h2>Why rows need a fix</h2>${table(['Problem', 'Rows'], prep.reasons.map(r => [r[0], n(r[1])]))}` : ''}
 <h2>Quality score</h2>${table(['Check', 'Before', 'After'], [['Overall', `${before.grade} (${before.score})`, `${after.grade} (${after.score})`], ...SC.DIMS.map(d => [SC.DIM_LABEL[d], before.scores[d], after.scores[d]])])}
 <h2>What was changed</h2>${table(['Where', 'What was done', 'Changes', 'Example'], clean.records.map(r => [r.column || 'Whole table', r.detail, n(r.changed), r.samples && r.samples[0] ? `${r.samples[0][0] || '(blank)'} -> ${r.samples[0][1] || '(blank)'}` : ''])) || '<p>Nothing was changed.</p>'}
@@ -1080,6 +1263,7 @@ ${near && near.pairs.length ? `<h2>Rows that look almost the same</h2>${table(['
 const Core = (() => {
   'use strict';
   let raw = null, before = null, done = null, prep = null, target = null, bytes = null, fileName = '';
+  const lists = new Map(); // other files a field is checked against: file name -> table
 
   const columnValues = (t, name) => { const j = t.cols.indexOf(name); return j < 0 ? [] : t.rows.map(r => r[j]); };
   const meta = () => ({ name: fileName, sheet: raw.sheet, sheets: raw.sheets, header: raw.header, rows: raw.rows.length, cols: raw.cols, blank: raw.blank });
@@ -1094,7 +1278,11 @@ const Core = (() => {
       case 'missing': return t.rows.map((_, i) => i).filter(i => vals[i] === '');
       case 'placeholder': { const s = new Set(['na', 'n/a', 'null', 'none', 'nil', '-', '--', '?', '.']); return t.rows.map((r, i) => i).filter(i => t.rows[i].some(v => s.has(SC.strip(v).toLowerCase()))); }
       case 'excel_errors': return t.rows.map((_, i) => i).filter(i => t.rows[i].some(SC.isExcelError));
-      case 'wrong_type': { const bad = new Set(type().violations); return where(v => bad.has(SC.strip(v))); }
+      case 'extra_rows': case 'lone_values': { const want = issue.code === 'extra_rows'; return SC.extraRows(t.cols, t.rows).filter(r => r.sure === want).map(r => r.i); }
+      case 'row_colors': return t.nums.map((_, i) => i).filter(i => t.colors.has(t.nums[i]));
+      case 'short_amounts': return where(SC.isThousands);
+      case 'mixed_currency': return where(v => SC.currencyOf(v) !== '');
+      case 'wrong_type': { const bad = new Set(type().violations.filter(v => !['integer', 'decimal'].includes(type().type) || !SC.isThousands(v))); return where(v => bad.has(SC.strip(v))); }
       case 'casing': { const g = SC.count([...new Set(vals.map(SC.strip))].map(v => v.toLowerCase())); return where(v => g.get(SC.strip(v).toLowerCase()) > 1); }
       case 'similar_values': { const all = new Set([...Object.keys(issue.fix.map), ...Object.values(issue.fix.map)]); return where(v => all.has(SC.strip(v))); }
       case 'whitespace': return where(v => v !== SC.strip(v) || v.includes('  '));
@@ -1114,6 +1302,15 @@ const Core = (() => {
     open.forEach((f, i) => { f.source = m[i].source; f.reason = m[i].source ? m[i].reason : ''; });
   }
 
+  const listsFor = tg => {
+    const out = {};
+    for (const f of tg.fields) {
+      const L = f.lookup && lists.get(f.lookup.file); if (!L || !L.cols.includes(f.lookup.column)) continue;
+      const j = L.cols.indexOf(f.lookup.column); out[f.name] = new Set(L.rows.map(r => SC.strip(r[j])).filter(Boolean));
+    }
+    return out;
+  };
+
   const ops = {
     async open({ data, name, sheet, headerRow }) {
       if (data) { bytes = new Uint8Array(data); fileName = name; }
@@ -1132,19 +1329,26 @@ const Core = (() => {
       const a = Math.max(0, low.indexOf('from')), b = low.includes('to') ? low.indexOf('to') : 1;
       return t.rows.filter(r => r[a] && r[b]).map(r => [SC.unguard(r[a]), SC.unguard(r[b])]);
     },
+    /* A second file to check a field against, such as the company list a deal points to. */
+    async list({ data, name, field, source }) {
+      const t = await SC.load(new Uint8Array(data), name); lists.set(name, t);
+      const m = SC.suggestMapping([field, source].filter(Boolean), t.cols).find(x => x.source);
+      return { cols: t.cols, column: m ? m.source : t.cols[0] };
+    },
     run({ steps, target: tg }) {
       done = SC.clean(raw, steps); target = tg; prep = null;
       const after = SC.profile(done.table), out = {
-        after, records: done.records.map(({ removed, ...r }) => r), changes: done.changes, cellCount: done.cells.length, removed: done.removed.length, cols: done.table.cols, rows: done.table.rows.length,
+        after, records: done.records.map(({ removed, ...r }) => r), changes: done.changes, cellCount: done.cells.length, removed: done.removed.filter(r => !r.reason).length, extra: done.removed.filter(r => r.reason).length, cols: done.table.cols, rows: done.table.rows.length,
       };
       if (target) {
         fillAuto(done.table.cols);
-        prep = SC.prepare(done.table, target);
+        prep = SC.prepare(done.table, target, listsFor(target));
         out.target = {
           fields: target.fields.map((f, k) => {
             const j = done.table.cols.indexOf(f.source), bad = prep.badFields.filter(b => b.includes(k)).length; let loose = [];
             if (j >= 0 && f.allowed && f.allowed.length) loose = [...SC.count(done.table.rows.map(r => SC.strip(r[j])).filter(Boolean))].filter(([v]) => !f.allowed.includes(v)).sort((a, b) => b[1] - a[1]).slice(0, 60);
-            return { source: f.source, reason: f.reason, bad, loose };
+            const L = f.lookup && lists.get(f.lookup.file);
+            return { source: f.source, reason: f.reason, bad, loose, listCols: L ? L.cols : null };
           }),
           ready: prep.ready.length, fix: prep.fix.length, reasons: prep.reasons, unused: prep.unused, empty: prep.empty,
         };
@@ -1178,9 +1382,9 @@ const Core = (() => {
       if (what === 'ready') return book('load_ready', prep.fields, prep.ready);
       if (what === 'cleaned') return book('cleaned', t.cols, t.rows);
       if (what === 'fix') { const mark = new Set(); prep.badFields.forEach((b, i) => b.forEach(k => mark.add(`${i}:${k + 2}`))); return book('rows_to_fix', ['source_row', 'problems', ...prep.fields], prep.fix.map((r, i) => [prep.fixNums[i], prep.problems[i].join('; '), ...r]), mark); }
-      if (what === 'log') return book('change_log', ['source_row', 'column_name', 'before', 'after', 'step'], [...done.cells, ...done.removed.map(r => [r.row, '(whole row)', r.values.join(' | '), `removed, duplicate of row ${r.kept}`, 'dedupe_rows'])]);
+      if (what === 'log') return book('change_log', ['source_row', 'column_name', 'before', 'after', 'step'], [...done.cells, ...done.removed.map(r => [r.row, '(whole row)', r.values.join(' | '), r.reason ? `removed, ${r.reason}` : `removed, duplicate of row ${r.kept}`, r.reason ? 'remove_extra_rows' : 'dedupe_rows'])]);
       if (what === 'setup') return { name: `${stem}_setup.json`, data: JSON.stringify(setup(steps), null, 2) + '\n' };
-      if (what === 'report') return { name: `${stem}_report.html`, data: buildReport({ file: meta(), before, after: SC.profile(t), clean: done, prep, target, near }) };
+      if (what === 'report') return { name: `${stem}_report.html`, data: buildReport({ file: meta(), before, after: SC.profile(t), clean: done, prep, target, near, checked: target ? Object.keys(listsFor(target)) : [] }) };
       throw new Error('Unknown export.');
     },
   };
@@ -1192,6 +1396,7 @@ const Core = (() => {
       out.fields = target.fields.map(f => {
         const o = { name: f.name, source: f.source || '' };
         for (const k of ['type', 'required', 'unique', 'max_length', 'min', 'max', 'allowed', 'pattern', 'default', 'map']) { const v = f[k]; if (v === undefined || v === null || v === '' || v === false || (k === 'type' && v === 'text') || (typeof v === 'object' && !Object.keys(v).length)) continue; o[k] = ['max_length', 'min', 'max'].includes(k) ? +v : v; }
+        if (f.lookup) o.lookup = { file: f.lookup.file, column: f.lookup.column };
         return o;
       });
       out.settings = { extra_columns: 'ignore' };
@@ -1244,8 +1449,8 @@ const STEP = {
   normalize_dates: ['Fix dates', 'One format, and settle month first or day first', s => `One date format in ${list(s.columns)}${s.day_first ? ', day first' : ''}`],
   normalize_phone: ['Fix phone numbers', 'One format, extensions kept', s => `One phone format in ${list(s.columns)}`],
   normalize_state: ['Fix US states', 'New Jersey, N.J. and nj all become NJ', s => `US states as ${s.format === 'name' ? 'names' : 'two letters'} in ${list(s.columns)}`],
-  normalize_case: ['Fix capital letters', 'Title Case, UPPER, lower, or the most common spelling', s => ({ consistent: 'Match capital letters', upper: 'UPPER CASE', lower: 'Lower case', title: 'Title Case' }[s.mode] || 'Match capital letters') + ` in ${list(s.columns)}`],
-  normalize_numbers: ['Fix numbers', 'Take out $ signs and commas', s => `Plain numbers in ${list(s.columns)}`],
+  normalize_case: ['Fix capital letters', 'Title Case, UPPER, lower, or the style the column uses', s => ({ consistent: 'Match capital letters', upper: 'UPPER CASE', lower: 'Lower case', title: 'Title Case' }[s.mode] || 'Match capital letters') + ` in ${list(s.columns)}`],
+  normalize_numbers: ['Fix numbers', 'Take out $ signs and commas, and turn 48k into 48000', s => `Plain numbers in ${list(s.columns)}`],
   pad_zeros: ['Put back leading zeros', 'ZIP codes and IDs that lost their 0s', s => `${s.width}-digit codes in ${list(s.columns)}`],
   fill_down: ['Fill down', 'Blank cells take the value above', s => `Fill down ${list(s.columns)}`],
   fill_missing: ['Fill blanks', 'With one value you choose', s => `Fill blanks in ${list(s.columns)} with "${s.value}"`],
@@ -1255,10 +1460,12 @@ const STEP = {
   trim_whitespace: ['Trim spaces', 'Extra spaces at the ends and in the middle', s => `Trim spaces in ${list(s.columns)}`],
   remove_hidden_characters: ['Remove hidden characters', '', () => 'Remove hidden characters'],
   fix_encoding: ['Repair broken accents', '', () => 'Repair broken accents and quotes'],
+  remove_extra_rows: ['Remove rows that are not records', 'Repeated headers, totals, section headings, and notes', s => s.lone ? 'Remove rows that hold one value' : 'Remove headings, totals, and notes'],
+  add_row_colors: ['Keep row colors', 'Write each colored row\'s color in a column', s => `Row colors in ${s.into || 'row_color'}`],
   drop_empty_columns: ['Remove empty columns', '', () => 'Remove empty columns'],
 };
 const MENU = ['split_column', 'merge_columns', 'map_values', 'dedupe_rows', 'find_replace', 'normalize_dates', 'normalize_phone', 'normalize_state', 'normalize_case', 'normalize_numbers', 'pad_zeros', 'fill_down', 'fill_missing', 'blank_placeholders', 'drop_columns'];
-const FIX_LABEL = { placeholder: 'Make them blank', excel_errors: 'Make them blank', whitespace: 'Trim spaces', casing: 'Match capitals', duplicate_key: 'Merge them', duplicate_rows: 'Remove copies', empty_column: 'Remove it', similar_values: 'Review and match', hidden_characters: 'Remove them', broken_encoding: 'Repair', lost_zeros: 'Put zeros back', phone_formats: 'Use one format', full_names: 'Split names', date_formats: 'Use one format', ambiguous_dates: 'Set the order' };
+const FIX_LABEL = { extra_rows: 'Remove them', lone_values: 'Remove them', row_colors: 'Keep in a column', short_amounts: 'Write them out', placeholder: 'Make them blank', excel_errors: 'Make them blank', whitespace: 'Trim spaces', casing: 'Match capitals', duplicate_key: 'Merge them', duplicate_rows: 'Remove copies', empty_column: 'Remove it', similar_values: 'Review and match', hidden_characters: 'Remove them', broken_encoding: 'Repair', lost_zeros: 'Put zeros back', phone_formats: 'Use one format', full_names: 'Split names', date_formats: 'Use one format', ambiguous_dates: 'Set the order' };
 const TYPE = { text: 'Text', integer: 'Whole number', decimal: 'Number', date: 'Date', email: 'Email', phone: 'Phone', boolean: 'Yes or no', categorical: 'Set of values', empty: 'Empty' };
 
 // ---- running -------------------------------------------------------------------
@@ -1306,7 +1513,7 @@ async function takeFile(f) {
 }
 function applySetup(d) {
   S.steps = d.steps.filter(s => SC.STEPS[s.type]).map(withId);
-  S.target = Array.isArray(d.fields) ? { target: d.target || 'Target system', fields: d.fields.map(f => { const o = { ...f, source: f.source ?? f.name, auto: false }; if (d.key && f.name === d.key) o.unique = o.required = true; delete o.lookup; delete o.map_file; return o; }) } : null;
+  S.target = Array.isArray(d.fields) ? { target: d.target || 'Target system', fields: d.fields.map(f => { const o = { ...f, source: f.source ?? f.name, auto: false }; if (d.key && f.name === d.key) o.unique = o.required = true; delete o.map_file; return o; }) } : null;
 }
 function chooseFile(accept, then) { const i = $('#file'); i.value = ''; i.accept = accept; i.onchange = () => { if (i.files[0]) then(i.files[0]); }; i.click(); }
 
@@ -1349,7 +1556,7 @@ function fixTab() {
   const counts = {}; r.records.forEach(x => { (counts[x.at] = counts[x.at] || []).push(x); });
   return `${safe.length ? `<div><h2>${many(safe.length, 'problem')} with a safe fix</h2></div>
     <button type="button" class="btn go big wide" id="safe" data-act="safe">Fix ${safe.length === 1 ? 'it' : `all ${safe.length}`}</button>
-    <p class="help">Spaces, date formats, capital letters, and exact copies. You can undo any of them.</p>
+    <p class="help">Such as spaces, date formats, repeated headers, and exact copies. You can undo any of them.</p>
     <details class="fold" data-keep="safe"${S.open.has('safe') ? ' open' : ''}><summary>See what they are</summary><div><ul class="steps">${safe.map(i => `<li><span>${esc(plainly(i.title))}</span><button type="button" class="btn quiet" data-act="show" data-i="${i.i}">Show rows</button></li>`).join('')}</ul></div></details>` : ''}
   ${look.length ? `<h2>${safe.length ? 'Then decide' : 'Your call'} (${look.length})</h2>${look.map(issueCard).join('')}` : safe.length ? '' : `<div class="card"><span class="tag ok">Clean</span><h3>Nothing left to decide here</h3><p>Next, match the columns to the new system, or download the cleaned file.</p><div class="row"><button type="button" class="btn go" data-tab="match">Match columns</button><button type="button" class="btn" data-tab="get">Download</button></div></div>`}
   ${hidden ? `<button type="button" class="btn quiet" data-act="unskip">Bring back ${many(hidden, 'skipped finding')}</button>` : ''}
@@ -1361,7 +1568,7 @@ function fixTab() {
 function issueCard(i) {
   const btn = (act, label, cls = '') => `<button type="button" class="btn ${cls}" data-act="${act}" data-i="${i.i}">${label}</button>`;
   const main = i.code === 'ambiguous_dates' && i.fix ? btn('monthfirst', 'Month first') + btn('fix', 'Day first') : i.fix ? btn(['similar_values', 'duplicate_key', 'full_names'].includes(i.code) ? 'edit' : 'fix', FIX_LABEL[i.code] || 'Fix', 'go') : '';
-  return `<article class="card"><span class="tag ${i.severity === 'error' ? 'bad' : i.severity === 'info' ? 'plain' : ''}">${i.severity === 'error' ? 'Would break the load' : i.severity === 'info' ? 'Good to know' : 'Check'}</span><h3>${esc(plainly(i.title))}</h3><p>${esc(i.detail)}</p>${i.samples.length ? `<p class="ex">${i.samples.slice(0, 4).map(esc).join('<br>')}</p>` : ''}<div class="row">${main}${i.column || ['placeholder', 'excel_errors'].includes(i.code) ? btn('show', 'Show rows') : ''}${btn('skip', 'Skip', 'quiet')}</div></article>`;
+  return `<article class="card"><span class="tag ${i.severity === 'error' ? 'bad' : i.severity === 'info' ? 'plain' : ''}">${i.severity === 'error' ? 'Would break the load' : i.severity === 'info' ? 'Good to know' : 'Check'}</span><h3>${esc(plainly(i.title))}</h3><p>${esc(i.detail)}</p>${i.samples.length ? `<p class="ex">${i.samples.slice(0, 4).map(esc).join('<br>')}</p>` : ''}<div class="row">${main}${i.column || ['placeholder', 'excel_errors', 'lone_values', 'row_colors'].includes(i.code) ? btn('show', 'Show rows') : ''}${btn('skip', 'Skip', 'quiet')}</div></article>`;
 }
 
 function matchTab() {
@@ -1371,7 +1578,7 @@ function matchTab() {
   const found = r.fields.filter(f => f.source).length, cols = S.res.cols;
   return `<div><h2>${found} of ${T.fields.length} fields matched</h2></div><p class="lede">${r.fix ? `${many(r.fix, 'row')} would be refused. Open a field's rules to see why.` : 'Check each match, then add the rules the new system has.'}</p>
   <label class="f">New system<input id="tname" data-ch="tname" value="${esc(T.target)}" maxlength="80"></label>
-  <div class="map">${T.fields.map((f, i) => { const x = r.fields[i], rules = [f.required && 'required', f.unique && 'no repeats', f.type && f.type !== 'text' && TYPE[f.type].toLowerCase(), f.max_length && `up to ${f.max_length} characters`, f.allowed && f.allowed.length && many(f.allowed.length, 'allowed value'), f.pattern && 'pattern', f.default && 'default'].filter(Boolean);
+  <div class="map">${T.fields.map((f, i) => { const x = r.fields[i], rules = [f.required && 'required', f.unique && 'no repeats', f.type && f.type !== 'text' && TYPE[f.type].toLowerCase(), f.max_length && `up to ${f.max_length} characters`, f.allowed && f.allowed.length && many(f.allowed.length, 'allowed value'), f.pattern && 'pattern', f.lookup && `in ${f.lookup.file}`, f.default && 'default'].filter(Boolean);
     return `<div class="fieldrow"><div class="top"><h3>${esc(f.name)}</h3>${x.bad ? `<span class="tag bad">${many(x.bad, 'row')} to fix</span>` : x.source || f.default ? `<span class="tag ok">Ready</span>` : '<span class="tag plain">Empty</span>'}</div>
     <label class="f"><span class="sr">Column for ${esc(f.name)}</span><select id="src-${i}" data-ch="source" data-k="${i}"><option value="">Leave empty</option>${cols.map(c => `<option${c === x.source ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>${x.reason && f.auto !== false ? `<small>${x.reason === 'same name' ? 'Same name.' : `Suggested, ${esc(x.reason)}. Check it.`}</small>` : ''}</label>
     <details data-keep="f${i}"${S.open.has('f' + i) ? ' open' : ''}><summary>Rules${rules.length ? ': ' + esc(rules.join(', ')) : ''}</summary><div>${ruleForm(f, i, x)}</div></details></div>`; }).join('')}</div>
@@ -1387,6 +1594,7 @@ function ruleForm(f, i, x) {
   <div class="grid2"><label class="f">Kind<select id="type-${i}" data-ch="rule" data-k="${i}" data-r="type">${SC.TYPES.map(t => `<option value="${t}"${(f.type || 'text') === t ? ' selected' : ''}>${TYPE[t]}</option>`).join('')}</select></label>${inp('max_length', 'Longest length', 'number', 'min="1" inputmode="numeric"')}</div>
   <label class="f">Allowed values<small>Separate with commas</small><input id="allowed-${i}" data-ch="rule" data-k="${i}" data-r="allowed" value="${esc((f.allowed || []).join(', '))}"></label>
   ${loose.length ? `<fieldset class="f"><legend>Match your values to theirs</legend><div class="vals">${loose.map(([v, n], j) => `<div><span>${esc(v)} <small>${many(n, 'row')}</small></span><select id="m-${i}-${j}" aria-label="New value for ${esc(v)}" data-ch="mapval" data-k="${i}" data-v="${esc(v)}"><option value="">No match yet</option>${f.allowed.map(a => `<option${map[v] === a ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></div>`).join('')}</div>${loose.some(([v]) => !map[v] && guess(v, f.allowed)) ? `<button type="button" class="btn" data-act="guess" data-k="${i}">Fill in the likely matches</button>` : ''}</fieldset>` : ''}
+  <div class="f"><b>Must be in another list</b><small>Such as a company ID that has to exist in the company file</small>${f.lookup ? x.listCols ? `<label class="row"><span>In ${esc(f.lookup.file)}, column</span><select id="look-${i}" data-ch="lookcol" data-k="${i}">${x.listCols.map(c => `<option${c === f.lookup.column ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : `<p class="help">Open ${esc(f.lookup.file)} again to run this check.</p>` : ''}<div class="row"><button type="button" class="btn" id="lookup-${i}" data-act="lookup" data-k="${i}">${f.lookup ? x.listCols ? 'Use another file' : 'Open it' : 'Choose the file'}</button>${f.lookup ? `<button type="button" class="btn quiet" data-act="nolookup" data-k="${i}">Stop checking</button>` : ''}</div></div>
   <details data-keep="more${i}"${S.open.has('more' + i) ? ' open' : ''}><summary>More rules</summary><div><div class="grid2">${inp('min', 'Smallest number', 'number', 'step="any"')}${inp('max', 'Largest number', 'number', 'step="any"')}</div>${inp('default', 'Use this when blank')}${inp('pattern', 'Pattern (regular expression)', 'text', 'autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="C-[0-9]{4}"')}</div></details>
   <button type="button" class="btn quiet" data-act="dropfield" data-k="${i}">Remove this field</button>`;
 }
@@ -1395,14 +1603,14 @@ function guess(v, allowed) { const a = v.toLowerCase(), same = allowed.filter(x 
 function getTab() {
   const r = S.res, t = r.target, seg = `<div class="row"><span id="fmt">File type</span><span class="seg" role="group" aria-labelledby="fmt">${['csv', 'xlsx'].map(f => `<button type="button" id="fmt-${f}" data-act="format" data-f="${f}" aria-pressed="${S.format === f}">${f === 'csv' ? 'CSV' : 'Excel'}</button>`).join('')}</span></div>`;
   const dl = (what, name, sub, ext) => `<button type="button" id="dl-${what}" data-act="save" data-w="${what}"><span><b>${name}</b><span>${sub}</span></span><i>${ext}</i></button>`, ext = S.format === 'csv' ? 'CSV' : 'Excel';
-  const sum = t ? t.ready + t.fix : r.rows, ok = sum + r.removed === S.file.rows;
+  const sum = t ? t.ready + t.fix : r.rows, ok = sum + r.removed + r.extra === S.file.rows, open = t ? S.target.fields.filter((f, i) => f.lookup && !t.fields[i].listCols) : [];
   const near = S.near ? (S.near.skipped ? '<p class="help">This check stops at 5,000 rows. Filter the file and check it in parts.</p>' : S.near.pairs.length ? `<ul class="steps">${S.near.pairs.slice(0, 30).map(p => `<li style="grid-template-columns:1fr"><span><b>Row ${p.a} and row ${p.b}</b>, ${Math.round(p.score * 100)}% alike<small>${esc(p.ta)}</small><small>${esc(p.tb)}</small></span></li>`).join('')}</ul>` : '<p class="help">No rows look almost the same.</p>') : '<button type="button" class="btn" id="near" data-act="near">Look for them</button>';
   return `${t ? `<h2>${t.fix ? `${num(t.ready)} of ${many(sum, 'row')} ready` : t.ready ? 'Every row is ready to load' : 'No rows to load'}</h2>
-    <div class="tally"><div><b>${num(t.ready)}</b><span>ready to load</span></div><div><b>${num(t.fix)}</b><span>to fix</span></div><div><b>${num(r.removed)}</b><span>copies removed</span></div></div>`
+    <div class="tally${r.extra ? ' four' : ''}"><div><b>${num(t.ready)}</b><span>ready to load</span></div><div><b>${num(t.fix)}</b><span>to fix</span></div><div><b>${num(r.removed)}</b><span>copies removed</span></div>${r.extra ? `<div><b>${num(r.extra)}</b><span>not records</span></div>` : ''}</div>${open.length ? `<p class="err" role="alert">Not checked: ${open.map(f => `${esc(f.name)} needs ${esc(f.lookup.file)}`).join(', ')}. Open it in that field's rules on the Match tab.</p>` : ''}`
     : `<h2>Your cleaned file</h2><p class="lede">${many(r.changes, 'change')} made. <button type="button" class="btn quiet" style="padding:0" data-tab="match">Match it to a new system</button> to also split out the rows it would refuse.</p>`}
-  <p class="help">Row check: ${num(S.file.rows)} in the file = ${t ? `${num(t.ready)} ready + ${num(t.fix)} to fix` : `${num(r.rows)} cleaned`} + ${num(r.removed)} copies removed. ${ok ? 'It adds up.' : 'It does not add up. Please report this.'}</p>
+  <p class="help">Row check: ${num(S.file.rows)} in the file = ${t ? `${num(t.ready)} ready + ${num(t.fix)} to fix` : `${num(r.rows)} cleaned`} + ${num(r.removed)} copies removed${r.extra ? ` + ${num(r.extra)} rows that are not records` : ''}. ${ok ? 'It adds up.' : 'It does not add up. Please report this.'}</p>
   ${seg}<div class="dl">${t ? `<button type="button" class="btn go big wide" id="dl-ready" data-act="save" data-w="ready"${t.ready ? '' : ' disabled'}>Download the load-ready file</button>${t.fix ? dl('fix', 'Rows to fix', 'Row numbers and reasons, to send back', ext) : ''}` : `<button type="button" class="btn go big wide" id="dl-cleaned" data-act="save" data-w="cleaned">Download the cleaned file</button>`}
-  ${dl('report', 'Report to sign off', 'Before and after, changes, and open problems', 'HTML')}${r.cellCount || r.removed ? dl('log', 'Change log', `${many(r.cellCount, 'cell')} before and after`, ext) : ''}${dl('setup', 'Setup for next time', 'Repeats these choices here or in the Python app', 'JSON')}${t ? dl('cleaned', 'Cleaned file', 'With your own column names', ext) : ''}</div>
+  ${dl('report', 'Report to sign off', 'Before and after, changes, and open problems', 'HTML')}${r.cellCount || r.removed || r.extra ? dl('log', 'Change log', `${many(r.cellCount, 'cell')} before and after`, ext) : ''}${dl('setup', 'Setup for next time', 'Repeats these choices here or in the Python app', 'JSON')}${t ? dl('cleaned', 'Cleaned file', 'With your own column names', ext) : ''}</div>
   ${t && t.reasons.length ? `<div class="card"><h3>Why rows need a fix</h3><ul class="steps">${t.reasons.slice(0, 12).map(x => `<li><span>${esc(x[0])}<small>${many(x[1], 'row')}</small></span><button type="button" class="btn quiet" data-act="reason" data-r="${esc(x[0])}">Show</button></li>`).join('')}</ul></div>` : ''}
   <div class="card"><h3>Rows that look almost the same</h3>${S.near ? '' : '<p>The same person typed in twice, with a small difference.</p>'}${near}</div>`;
 }
@@ -1530,6 +1738,12 @@ const ACT = {
   addfield: () => dialog('Add a field', txt('n', 'Field name'), 'Add', async f => { const n = f.elements.n.value.trim(); if (!n) return 'Type a name.'; if (S.target.fields.some(x => x.name === n)) return 'That field is already there.'; S.target.fields.push({ name: n, source: '' }); await run('Field added.'); }),
   dropfield: b => { S.target.fields.splice(+b.dataset.k, 1); S.open.clear(); if (!S.target.fields.length) S.target = null; return run('Field removed.'); },
   cleartarget: () => { S.target = null; S.open.clear(); return run(); },
+  lookup: b => chooseFile('.csv,.tsv,.txt,.xlsx,.xlsm', async f => {
+    const t = S.target && S.target.fields[+b.dataset.k]; if (!t) return;
+    try { const was = t.lookup, r = await call('list', { data: await f.arrayBuffer(), name: f.name, field: t.name, source: t.source }); t.lookup = { file: f.name, column: was && r.cols.includes(was.column) ? was.column : r.column }; } catch (e) { S.error = e.message; return draw(); }
+    await run(); const n = S.res.target.fields[+b.dataset.k].bad; say(n ? `${many(n, 'row')} to fix in ${t.name}.` : `Every ${t.name} is in ${f.name}.`);
+  }),
+  nolookup: b => { delete S.target.fields[+b.dataset.k].lookup; return run('No longer checked.'); },
   guess: b => { const k = +b.dataset.k, f = S.target.fields[k]; f.map = { ...f.map }; S.res.target.fields[k].loose.forEach(([v]) => { const g = guess(v, f.allowed); if (g && !f.map[v]) f.map[v] = g; }); return run('Likely matches filled in.'); },
   format: b => { S.format = b.dataset.f; draw(); },
   near: async b => { b.disabled = true; b.textContent = 'Looking...'; S.near = await call('near'); draw(); say(S.near.skipped ? 'Too many rows for this check.' : many(S.near.pairs.length, 'pair') + ' found.'); },
@@ -1542,6 +1756,7 @@ const CH = {
   tname: e => { S.target.target = e.value.trim() || 'New system'; },
   source: e => { const f = S.target.fields[+e.dataset.k]; f.source = e.value; f.auto = false; return run(); },
   rule: e => { const f = S.target.fields[+e.dataset.k], k = e.dataset.r, v = e.type === 'checkbox' ? e.checked : e.value; f[k] = k === 'allowed' ? v.split(',').map(x => x.trim()).filter(Boolean) : v; if (k === 'pattern' && v) { try { SC.pyRegex(`^(?:${v})$`); } catch (x) { f[k] = ''; S.error = 'That pattern is not valid. Check the brackets.'; return draw(); } } return run(); },
+  lookcol: e => { S.target.fields[+e.dataset.k].lookup.column = e.value; return run(); },
   mapval: e => { const f = S.target.fields[+e.dataset.k]; f.map = { ...f.map }; if (e.value) f.map[e.dataset.v] = e.value; else delete f.map[e.dataset.v]; return run(); },
 };
 document.addEventListener('click', e => {

@@ -27,10 +27,12 @@ class CleanResult:
     source: str
     sheet: str | None = None
     row_numbers: list[int] = field(default_factory=list)  # original row of each row
+    row_colors: dict[int, str] = field(default_factory=dict)
 
     def as_table(self) -> LoadedTable:
         return LoadedTable(frame=self.frame, source=Path(self.source), sheet=self.sheet,
-                           row_numbers=self.row_numbers)
+                           row_numbers=self.row_numbers,
+                           row_colors=self.row_colors)
 
 
 def _cell_changes(before: pd.DataFrame, after: pd.DataFrame, step: str) -> list[CellChange]:
@@ -70,7 +72,7 @@ def clean_table(table: LoadedTable, recipe: Recipe | None = None) -> CleanResult
             )
         columns = resolve_columns(frame, step.columns)
         before = frame.copy()
-        frame, records = fn(frame, columns, step.params)
+        frame, records = fn(frame, columns, {**step.params, "row_colors": table.row_colors})
         changelog.cells.extend(_cell_changes(before, frame, step.type))
         for record in records:
             changelog.add(record)
@@ -79,7 +81,8 @@ def clean_table(table: LoadedTable, recipe: Recipe | None = None) -> CleanResult
     changelog.cols_after = frame.shape[1]
     row_numbers = [int(i) for i in frame.index]
     frame = frame.reset_index(drop=True)
-    return CleanResult(frame, changelog, recipe, str(table.source), table.sheet, row_numbers)
+    return CleanResult(frame, changelog, recipe, str(table.source), table.sheet, row_numbers,
+                       table.row_colors)
 
 
 def clean_file(
@@ -132,7 +135,7 @@ def change_log_frame(result: CleanResult) -> pd.DataFrame:
     rows = [[c.source_row, c.column, c.before, c.after, c.step] for c in result.changelog.cells]
     rows += [
         [r.source_row, "(whole row)", " | ".join(r.values.values()),
-         f"removed, duplicate of row {r.kept_row}", "dedupe_rows"]
+         f"removed, {r.why}", "remove_extra_rows" if r.reason else "dedupe_rows"]
         for r in result.changelog.removed_rows
     ]
     return pd.DataFrame(rows, columns=["source_row", "column_name", "before", "after", "step"])

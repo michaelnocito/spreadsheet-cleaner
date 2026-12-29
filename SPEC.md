@@ -63,7 +63,9 @@ spreadsheet_cleaner/
 │   │                      #   encoding/delimiter sniff, OneDrive guard
 │   ├── types.py           # column type inference + per-value violations + formats
 │   ├── text.py            # hidden characters, encoding repair, fingerprints, names
-│   └── similar.py         # groups of look-alike values (fingerprint + typo pass)
+│   ├── similar.py         # groups of look-alike values (fingerprint, typo, short forms)
+│   ├── rows.py            # rows that are not records: headings, totals, notes
+│   └── colors.py          # row colors that no column explains
 ├── profiling/
 │   ├── __init__.py        # profile_table(), profile_file() - orchestrators
 │   ├── columns.py         # profile_column() - per-column stats

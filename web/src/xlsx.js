@@ -45,6 +45,15 @@ const XLSXLite = (() => {
   const colIndex = ref => { let n = 0; for (const c of ref) { const k = c.charCodeAt(0); if (k < 65 || k > 90) break; n = n * 26 + k - 64; } return n - 1; };
   const texts = xml => [...xml.replace(/<rPh[\s\S]*?<\/rPh>/g, '').matchAll(/<(?:\w+:)?t(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?t>)/g)].map(m => unesc(m[1] || '')).join('');
 
+  /* The word for a cell's fill color, or '' for none and white. */
+  function fillName(xml, theme) {
+    if (attr((/<(?:\w+:)?patternFill[^>]*>/.exec(xml) || [''])[0], 'patternType') !== 'solid') return '';
+    const c = (/<(?:\w+:)?fgColor[^>]*>/.exec(xml) || [''])[0].replace(/\/?>$/, ' '), rgb = attr(c, 'rgb'), no = attr(c, 'theme');
+    if (attr(c, 'indexed') !== null) return 'colored';
+    if (no !== null) return SC.colorName(theme[+no] || '') || (+(attr(c, 'tint') || 0) < 0 ? 'gray' : '');
+    return attr(c, 'auto') !== null ? 'colored' : SC.colorName((rgb || '00000000').slice(-6));
+  }
+
   async function read(bytes, wanted) {
     let get; try { get = await unzip(bytes); } catch (e) { throw e instanceof SC.LoadError ? e : fail(); }
     const book = await get('xl/workbook.xml'), rels = await get('xl/_rels/workbook.xml.rels'); if (!book || !rels) throw fail();
@@ -55,16 +64,19 @@ const XLSXLite = (() => {
     const d1904 = /^(1|true)$/.test(attr((/<(?:\w+:)?workbookPr\s[^>]*>/.exec(book) || [''])[0], 'date1904') || '');
     const shared = []; const ss = await get('xl/sharedStrings.xml'); if (ss) for (const m of ss.matchAll(/<(?:\w+:)?si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?si>)/g)) shared.push(texts(m[1] || ''));
     const st = await get('xl/styles.xml') || '', codes = {}; for (const m of st.matchAll(/<(?:\w+:)?numFmt\s[^>]*>/g)) codes[attr(m[0], 'numFmtId')] = attr(m[0], 'formatCode');
-    const xfs = ((/<(?:\w+:)?cellXfs[\s\S]*?<\/(?:\w+:)?cellXfs>/.exec(st) || [''])[0].match(/<(?:\w+:)?xf[\s/>][^>]*/g) || []).map(x => { const id = +(attr(x, 'numFmtId') || 0), code = codes[id]; return { date: isDateFormat(id, code), pad: code && /^0{2,}$/.test(code) ? code.length : 0 }; });
+    const th = st ? await get('xl/theme/theme1.xml') || '' : '', theme = ['lt1', 'dk1', 'lt2', 'dk2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6'].map(k => (new RegExp(`<a:${k}>\\s*<a:(?:srgbClr val|sysClr [^>]*lastClr)="([0-9A-Fa-f]{6})"`).exec(th) || ['', ''])[1]);
+    const fills = ((/<(?:\w+:)?fills[\s>][\s\S]*?<\/(?:\w+:)?fills>/.exec(st) || [''])[0].match(/<(?:\w+:)?fill>[\s\S]*?<\/(?:\w+:)?fill>|<(?:\w+:)?fill\/>/g) || []).map(f => fillName(f, theme));
+    const xfs = ((/<(?:\w+:)?cellXfs[\s\S]*?<\/(?:\w+:)?cellXfs>/.exec(st) || [''])[0].match(/<(?:\w+:)?xf[\s/>][^>]*/g) || []).map(x => { const id = +(attr(x, 'numFmtId') || 0), code = codes[id]; return { date: isDateFormat(id, code), pad: code && /^0{2,}$/.test(code) ? code.length : 0, fill: fills[+(attr(x, 'fillId') || 0)] || '' }; });
     let path = target[pick.id].replace(/^\//, ''); if (!path.startsWith('xl/')) path = 'xl/' + path;
     const xml = await get(path); if (xml === null) throw fail();
-    const rows = [];
+    const rows = [], colors = new Map();
     for (const r of xml.matchAll(/<(?:\w+:)?row(\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
       const no = +(attr(r[1] || '', 'r') || rows.length + 1); while (rows.length < no - 1) rows.push([]);
       const row = [];
       for (const c of (r[2] || '').matchAll(/<(?:\w+:)?c(\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
         const a = c[1] || '', ref = attr(a, 'r'), j = ref ? colIndex(ref) : row.length, type = attr(a, 't') || 'n', inner = c[2] || '';
         while (row.length < j) row.push('');
+        const fill = (xfs[+(attr(a, 's') || 0)] || {}).fill; if (fill) { if (!colors.has(no)) colors.set(no, new Map()); colors.get(no).set(j, fill); }
         const v = /<(?:\w+:)?v(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?v>/.exec(inner), raw = v ? unesc(v[1]) : ''; let out = '';
         if (type === 's') out = shared[+raw] ?? ''; else if (type === 'inlineStr') out = texts(inner); else if (type === 'str' || type === 'd') out = raw; else if (type === 'b') out = raw === '' ? '' : raw === '1' ? 'True' : 'False'; else if (type === 'e') out = raw;
         else if (raw !== '') { const n = +raw, f = xfs[+(attr(a, 's') || 0)] || {}; out = isNaN(n) ? raw : !f.date && !f.pad && /^-?\d+$/.test(raw) ? BigInt(raw).toString() : f.date ? serial(n, d1904) : f.pad && n >= 0 && Number.isInteger(n) ? (/^\d+$/.test(raw) ? BigInt(raw).toString() : numberText(n)).padStart(f.pad, '0') : numberText(n); }
@@ -72,7 +84,7 @@ const XLSXLite = (() => {
       }
       rows.push(row);
     }
-    return { rows, sheets, sheet: pick.name };
+    return { rows, sheets, sheet: pick.name, colors };
   }
 
   const CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })();

@@ -11,11 +11,16 @@ from dataclasses import dataclass, field
 
 @dataclass
 class RemovedRow:
-    """A row a step took out, and the row that was kept in its place."""
+    """A row a step took out, and why."""
 
     source_row: int  # row number in the original file
-    kept_row: int
+    kept_row: int | None  # the row kept in its place, for a duplicate
     values: dict[str, str]
+    reason: str = ""  # what it was, when it was not a duplicate
+
+    @property
+    def why(self) -> str:
+        return self.reason or f"duplicate of row {self.kept_row}"
 
 
 @dataclass
@@ -61,6 +66,10 @@ class ChangeLog:
     @property
     def removed_rows(self) -> list[RemovedRow]:
         return [row for record in self.records for row in record.removed]
+
+    @property
+    def duplicates_removed(self) -> int:
+        return sum(1 for r in self.removed_rows if r.kept_row is not None)
 
     @property
     def rows_removed(self) -> int:
