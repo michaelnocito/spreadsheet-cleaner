@@ -17,10 +17,14 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from pathlib import Path
+from typing import Any, Sequence
 
 import pandas as pd
+from openpyxl.styles.colors import COLOR_INDEX
 
 from spreadsheet_cleaner.core import types
+from spreadsheet_cleaner.core.colors import color_name, meaningful_colors, theme_colors
+from spreadsheet_cleaner.core.rows import extra_rows
 
 # Values that read as "present" but almost always mean missing.
 PLACEHOLDER_NULLS = {"na", "n/a", "null", "none", "nil", "-", "--", "?", "."}
@@ -48,6 +52,8 @@ class LoadedTable:
     # Row number in the original file for each data row, so a problem can be
     # traced back to the exact line the client sent.
     row_numbers: list[int] = field(default_factory=list)
+    # Row number -> color, for rows whose color may mean something no column says.
+    row_colors: dict[int, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if len(self.row_numbers) != len(self.frame):
@@ -166,7 +172,26 @@ def _open_book(path: Path):
         raise LoadError(f"Could not open {path.name} as an Excel file: {exc}.") from exc
 
 
-def _read_excel(path: Path, sheet: str | None) -> tuple[list[list[str]], list[str], str]:
+def _fill_name(cell: Any, theme: list[str], palette: Sequence[str]) -> str:
+    """The color a cell is filled with, as a word, or "" for none and white."""
+    fill = getattr(cell, "fill", None)
+    if fill is None or fill.fill_type != "solid":
+        return ""
+    color = fill.fgColor
+    if color.type == "rgb" and isinstance(color.rgb, str):
+        return color_name(color.rgb[-6:])
+    if color.type == "theme":
+        base = theme[color.theme] if color.theme < len(theme) else ""
+        return color_name(base) or ("gray" if color.tint < 0 else "")
+    if color.type == "indexed":  # 64 and 65 are the system's own text and background
+        return color_name(palette[color.indexed][-6:]) if color.indexed < min(64, len(palette)) else ""
+    return "colored"
+
+
+def _read_excel(
+    path: Path, sheet: str | None
+) -> tuple[list[list[str]], list[str], str, dict[int, dict[int, str]]]:
+    """Rows, sheet names, the sheet read, and row -> column -> color (0-based)."""
     book = _open_book(path)
     try:
         sheet_names = [ws.title for ws in book.worksheets]
@@ -177,13 +202,22 @@ def _read_excel(path: Path, sheet: str | None) -> tuple[list[list[str]], list[st
             )
         worksheet = book[target]
         worksheet.reset_dimensions()  # some exports record a wrong sheet size
-        rows = [
-            [_cell_text(c.value, getattr(c, "number_format", "") or "") for c in row]
-            for row in worksheet.iter_rows()
-        ]
+        theme = theme_colors((book.loaded_theme or b"").decode("utf-8", "replace"))
+        palette = getattr(book, "_colors", None) or COLOR_INDEX  # a workbook can carry its own
+        rows: list[list[str]] = []
+        colors: dict[int, dict[int, str]] = {}
+        by_style: dict[int, str] = {}  # thousands of cells share a few styles
+        for i, row in enumerate(worksheet.iter_rows()):
+            rows.append([_cell_text(c.value, getattr(c, "number_format", "") or "") for c in row])
+            for j, cell in enumerate(row):
+                style = getattr(cell, "_style_id", 0)
+                if style not in by_style:
+                    by_style[style] = _fill_name(cell, theme, palette)
+                if by_style[style]:
+                    colors.setdefault(i, {})[j] = by_style[style]
     finally:
         book.close()
-    return rows, sheet_names, target
+    return rows, sheet_names, target, colors
 
 
 # ---- shaping -----------------------------------------------------------------
@@ -280,11 +314,12 @@ def load(
     suffix = path.suffix.lower()
     sheet_names: list[str] = []
     used_sheet: str | None = None
+    colors: dict[int, dict[int, str]] = {}
 
     if suffix in TEXT_SUFFIXES:
         rows = _read_text(path)
     elif suffix in EXCEL_SUFFIXES or suffix == ".xls":
-        rows, sheet_names, used_sheet = _read_excel(path, sheet)
+        rows, sheet_names, used_sheet, colors = _read_excel(path, sheet)
     else:
         raise LoadError(
             f"Unsupported file type '{suffix}'. Use a .csv, .tsv, .txt, or .xlsx file."
@@ -294,6 +329,11 @@ def load(
         raise LoadError(f"Header row {header_row} is outside the file ({len(rows)} rows).")
     index = header_row - 1 if header_row is not None else detect_header_row(rows)
     frame, numbers, blank = _shape(rows, index)
+    row_colors: dict[int, str] = {}
+    if colors:
+        extra = {r.position for r in extra_rows(list(frame.columns), frame.values.tolist()) if r.is_sure}
+        records = [n for i, n in enumerate(numbers) if i not in extra]
+        row_colors = meaningful_colors({i + 1: c for i, c in colors.items()}, records)
     return LoadedTable(
         frame=frame,
         source=path,
@@ -302,4 +342,5 @@ def load(
         blank_rows_ignored=blank,
         header_row=index + 1,
         row_numbers=numbers,
+        row_colors=row_colors,
     )

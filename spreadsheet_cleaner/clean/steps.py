@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 import pandas as pd
 
@@ -20,6 +20,7 @@ from spreadsheet_cleaner.clean.changelog import ChangeRecord, RemovedRow
 from spreadsheet_cleaner.clean.recipe import ALL
 from spreadsheet_cleaner.core import text, types
 from spreadsheet_cleaner.core.io import is_placeholder_null
+from spreadsheet_cleaner.core.rows import describe, extra_rows
 
 _MAX_SAMPLES = 5
 
@@ -75,7 +76,7 @@ def normalize_case(frame, columns, params):
         series = frame[col]
         if mode == "consistent":
             transform = _consistent_case_map(series)
-            detail = "Standardized spelling/casing to the most common form."
+            detail = "Matched capital letters to the style the column uses."
         elif mode in ("upper", "lower", "title"):
             transform = {"upper": str.upper, "lower": str.lower, "title": text.title_case}[mode]
             detail = f"Set case to {mode}."
@@ -88,14 +89,40 @@ def normalize_case(frame, columns, params):
     return frame, records
 
 
+def _case_style(value: str) -> str:
+    if value.upper() == value.lower():
+        return ""
+    return "upper" if value == value.upper() else "lower" if value == value.lower() else "mixed"
+
+
 def _consistent_case_map(series: pd.Series) -> Callable[[str], str]:
     counts = Counter(v for v in series if v != "")
     groups: dict[str, list[tuple[str, int]]] = {}
     for value, count in counts.items():
         groups.setdefault(value.casefold(), []).append((value, count))
+    # Each value votes once for how the column is written, so one value that was
+    # often typed in capitals cannot outvote a column of names like "Closed Won".
+    votes: dict[str, Counter[int]] = {"mixed": Counter(), "upper": Counter(), "lower": Counter()}
+    for variants in groups.values():
+        total = sum(n for _, n in variants)
+        for value, n in variants:
+            style = _case_style(value)
+            if style:
+                votes[style][total] += n
+    # Added in a fixed order, so the browser app gets the same sum.
+    share = {s: sum(votes[s][t] / t for t in sorted(votes[s])) for s in votes}
+    house = max(share, key=lambda s: share[s])
+    if house == "lower" and share["lower"] <= share["mixed"] + share["upper"]:
+        house = "mixed" if share["mixed"] >= share["upper"] else "upper"
     canonical: dict[str, str] = {}
     for variants in groups.values():
-        best = sorted(variants, key=lambda vc: (-vc[1], vc[0]))[0][0]
+        pool = [vc for vc in variants if _case_style(vc[0]) == house]
+        first = variants[0][0]
+        if house == "mixed" and sum(c.isalpha() for c in first) <= 3 and not types.is_boolean(first):
+            # "NJ" and "USA" may be right in a column of names
+            pool = [vc for vc in variants if _case_style(vc[0]) != "lower"]
+        pool = pool or variants
+        best = sorted(pool, key=lambda vc: (-vc[1], vc[0]))[0][0]
         for value, _ in variants:
             canonical[value] = best
     return lambda v: canonical.get(v, v)
@@ -153,13 +180,15 @@ def normalize_numbers(frame, columns, params):
     records: list[ChangeRecord] = []
     for col in columns:
         def transform(v: str) -> str:
-            return types.clean_number(v) if (types.is_integer(v) or types.is_decimal(v)) else v
+            if types.is_thousands(v):
+                return types.expand_thousands(v)
+            return types.clean_number(v) if types.is_number(v) else v
 
         new, changed, samples = _map_column(frame[col], transform)
         if changed:
             frame[col] = new
             records.append(ChangeRecord("normalize_numbers", col, changed,
-                                        "Stripped currency symbols and thousands separators.", samples))
+                                        "Plain numbers: no currency signs or commas, and 48k as 48000.", samples))
     return frame, records
 
 
@@ -266,6 +295,44 @@ def blank_placeholders(frame, columns, params):
 
     return _simple(frame, columns, "blank_placeholders", transform,
                    "Turned placeholder text such as N/A into real blanks.")
+
+
+@step("remove_extra_rows")
+def remove_extra_rows(
+    frame: pd.DataFrame, columns: list[str], params: dict[str, Any]
+) -> tuple[pd.DataFrame, list[ChangeRecord]]:
+    """Take out rows that are not records: repeated headers, totals, headings, notes.
+
+    ``lone: true`` also takes rows that hold one value and may be real records.
+    """
+    names = list(frame.columns)
+    rows = frame.values.tolist()
+    extra = [r for r in extra_rows(names, rows) if r.is_sure or params.get("lone")]
+    if not extra:
+        return frame, []
+    removed = [RemovedRow(source_row=int(frame.index[r.position]), kept_row=None,
+                          values=dict(zip(names, rows[r.position])), reason=r.kind) for r in extra]
+    gone = {r.position for r in extra}
+    out = frame[[i not in gone for i in range(len(frame))]]
+    return out.copy(), [ChangeRecord("remove_extra_rows", None, len(extra),
+                                     f"Removed {len(extra)} row(s) that are not records: {describe(extra)}.",
+                                     removed=removed)]
+
+
+@step("add_row_colors")
+def add_row_colors(
+    frame: pd.DataFrame, columns: list[str], params: dict[str, Any]
+) -> tuple[pd.DataFrame, list[ChangeRecord]]:
+    """Keep what a row's color says, in a column a load file can carry."""
+    colors = params.get("row_colors") or {}
+    values = [colors.get(int(i), "") for i in frame.index]
+    if not any(values):
+        return frame, []
+    name = _free_name(frame, str(params.get("into") or "row_color"))
+    frame.insert(len(frame.columns), name, pd.Series(values, index=frame.index, dtype=object))
+    return frame, [ChangeRecord("add_row_colors", name, sum(1 for v in values if v),
+                                f"Wrote each colored row's color into {name}.",
+                                [("", v) for v in values if v][:_MAX_SAMPLES])]
 
 
 @step("blank_excel_errors")

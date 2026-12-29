@@ -1,5 +1,23 @@
 # Changes
 
+## 0.5.2 (2026-12-28)
+
+**New**
+- Rows that are not records are found: repeated headers, totals, section headings, and notes. The
+  sure ones are removed with the safe fixes, logged, and counted apart from duplicates. Rows that
+  might be real records are only pointed out.
+- Row colors in Excel files that no column explains are reported, and `add_row_colors` keeps them.
+- Short forms are offered as matches: MQL and Marketing Qualified Lead, Mgr and Manager.
+- A field can be checked against another file in the browser app, such as a company ID on a deal.
+- Amounts such as `48000 USD` read as numbers, and `48k` becomes 48000 in a number column.
+- A column that mixes currencies is reported and left as it is.
+
+**Fixed**
+- Matching capital letters could spread NEGOTIATION over Negotiation when it was typed more often.
+  Values now follow the style the column uses.
+- False alarms: a company ID that repeats across deals, account owners, email opt-in flags, and
+  deal names read as people.
+
 ## 0.5.1 (2026-12-28)
 
 **Fixed**

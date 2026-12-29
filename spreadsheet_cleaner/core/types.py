@@ -13,6 +13,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import Decimal
 from functools import lru_cache
 
 # Date shapes this tool reads. A bare year is deliberately not one of them, so
@@ -59,9 +60,37 @@ _BOOL_TOKENS = {"true", "false", "yes", "no", "t", "f", "y", "n"}
 _CURRENCY = str.maketrans("", "", "$\u20ac\u00a3\u00a5% \u00a0\u202f")
 
 
+_CODES = "USD|CAD|AUD|NZD|EUR|GBP|JPY|CHF|INR|MXN|SEK|NOK|DKK|SGD|HKD|ZAR|BRL|PLN"
+# "USD 75" and "US$75" are amounts. "US-1001", "US 66" and "CAD200" are more likely codes.
+_CODE_RE = re.compile(rf"^(-?\(?)(?:(?:{_CODES})(?:\s+(?=[-$\u20ac\u00a3\u00a5\d.(])|(?=[$\u20ac\u00a3\u00a5]))|US(?=\$))|(?<=[\d.)])\s*(?:{_CODES})(?=\)?$)",
+                      re.IGNORECASE)
+_SHORT = r"[0-9][0-9,]*(?:\.[0-9]+)?[ \u00a0]*[kK]"
+_THOUSANDS_RE = re.compile(rf"(?:-?[$\u20ac\u00a3\u00a5]?|[$\u20ac\u00a3\u00a5] ?-) ?{_SHORT}|\([$\u20ac\u00a3\u00a5]? ?{_SHORT}\)")
+_SYMBOLS = {"$": "USD", "\u20ac": "EUR", "\u00a3": "GBP", "\u00a5": "JPY"}
+
+
+def is_thousands(value: str) -> bool:
+    """An amount written short, like 48k or $1.5K."""
+    return bool(_THOUSANDS_RE.fullmatch(_CODE_RE.sub(r"\1", value.strip())))
+
+
+def expand_thousands(value: str) -> str:
+    """``48k`` -> ``48000``. Only for a column already known to hold numbers."""
+    plain = _clean_number(re.sub("[kK]", "", _CODE_RE.sub(r"\1", value.strip())))
+    return format((Decimal(plain) * 1000).normalize(), "f")
+
+
+def currency_of(value: str) -> str:
+    """The currency a value names, by code or symbol, or ""."""
+    m = re.search(rf"(?<![A-Za-z])({_CODES})(?![A-Za-z])", value, re.IGNORECASE)
+    if m:
+        return m.group(1).upper()
+    return next((code for symbol, code in _SYMBOLS.items() if symbol in value), "")
+
+
 def _clean_number(value: str) -> str:
-    """Strip currency symbols, thousands separators, spaces, and () negatives."""
-    v = value.strip()
+    """Strip currency symbols and codes, thousands separators, spaces, and () negatives."""
+    v = _CODE_RE.sub(r"\1", value.strip()).strip()
     negative = v.startswith("(") and v.endswith(")")
     if negative:
         v = v[1:-1]

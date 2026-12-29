@@ -131,6 +131,8 @@ migration guides tell people to do by hand:
 - **Quiet data loss** - two-way dates, decimal commas, numbers Excel rounded,
   hidden characters, broken accents, title rows, uneven rows.
 - **Cell-level change log** with original row numbers.
+- **Lists people keep by hand** - headings, totals, and notes out of the records,
+  row colors, short forms, `48k`, and links to another list.
 - **Browser app** - one page, no install, no network access, same setup file.
 
 ### Later, if the need is there

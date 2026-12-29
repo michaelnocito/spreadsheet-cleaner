@@ -14,6 +14,7 @@ Skipped: Analytics, because this page promises that nothing leaves the device.
 Skipped: saving work in the browser, because the files can hold private records. The setup file does that job.
 
 Changelog
+- 0.5.2 (2026-12-28): rows that are not records come out, capitals follow the column, 48k and 48000 USD become numbers, row colors and short forms are found, and a field can be checked against another file.
 - 0.5.1 (2026-12-28): Excel errors are reported, long IDs and fractions of a second are kept, and client text cannot run as a formula.
 - 0.5.0 (2026-12-28): first browser version.
 

@@ -3,6 +3,7 @@
 const Core = (() => {
   'use strict';
   let raw = null, before = null, done = null, prep = null, target = null, bytes = null, fileName = '';
+  const lists = new Map(); let listNo = 0; // other files a field is checked against
 
   const columnValues = (t, name) => { const j = t.cols.indexOf(name); return j < 0 ? [] : t.rows.map(r => r[j]); };
   const meta = () => ({ name: fileName, sheet: raw.sheet, sheets: raw.sheets, header: raw.header, rows: raw.rows.length, cols: raw.cols, blank: raw.blank });
@@ -17,7 +18,11 @@ const Core = (() => {
       case 'missing': return t.rows.map((_, i) => i).filter(i => vals[i] === '');
       case 'placeholder': { const s = new Set(['na', 'n/a', 'null', 'none', 'nil', '-', '--', '?', '.']); return t.rows.map((r, i) => i).filter(i => t.rows[i].some(v => s.has(SC.strip(v).toLowerCase()))); }
       case 'excel_errors': return t.rows.map((_, i) => i).filter(i => t.rows[i].some(SC.isExcelError));
-      case 'wrong_type': { const bad = new Set(type().violations); return where(v => bad.has(SC.strip(v))); }
+      case 'extra_rows': case 'lone_values': { const want = issue.code === 'extra_rows'; return SC.extraRows(t.cols, t.rows).filter(r => r.sure === want).map(r => r.i); }
+      case 'row_colors': return t.nums.map((_, i) => i).filter(i => t.colors.has(t.nums[i]));
+      case 'short_amounts': return where(SC.isThousands);
+      case 'mixed_currency': return where(v => SC.currencyOf(v) !== '');
+      case 'wrong_type': { const bad = new Set(type().violations.filter(v => !['integer', 'decimal'].includes(type().type) || !SC.isThousands(v))); return where(v => bad.has(SC.strip(v))); }
       case 'casing': { const g = SC.count([...new Set(vals.map(SC.strip))].map(v => v.toLowerCase())); return where(v => g.get(SC.strip(v).toLowerCase()) > 1); }
       case 'similar_values': { const all = new Set([...Object.keys(issue.fix.map), ...Object.values(issue.fix.map)]); return where(v => all.has(SC.strip(v))); }
       case 'whitespace': return where(v => v !== SC.strip(v) || v.includes('  '));
@@ -37,6 +42,15 @@ const Core = (() => {
     open.forEach((f, i) => { f.source = m[i].source; f.reason = m[i].source ? m[i].reason : ''; });
   }
 
+  const listsFor = tg => {
+    const out = {};
+    for (const f of tg.fields) {
+      const L = f.lookup && lists.get(f.lookup.ref); if (!L || !L.cols.includes(f.lookup.column)) continue;
+      const j = L.cols.indexOf(f.lookup.column); out[f.name] = new Set(L.rows.map(r => SC.strip(r[j])).filter(Boolean));
+    }
+    return out;
+  };
+
   const ops = {
     async open({ data, name, sheet, headerRow }) {
       if (data) { bytes = new Uint8Array(data); fileName = name; }
@@ -55,19 +69,26 @@ const Core = (() => {
       const a = Math.max(0, low.indexOf('from')), b = low.includes('to') ? low.indexOf('to') : 1;
       return t.rows.filter(r => r[a] && r[b]).map(r => [SC.unguard(r[a]), SC.unguard(r[b])]);
     },
+    /* A second file to check a field against, such as the company list a deal points to. */
+    async list({ data, name, field, source }) {
+      const t = await SC.load(new Uint8Array(data), name); const ref = ++listNo; lists.set(ref, t);
+      const m = SC.suggestMapping([field, source].filter(Boolean), t.cols).find(x => x.source);
+      return { ref, cols: t.cols, column: m ? m.source : t.cols[0] };
+    },
     run({ steps, target: tg }) {
       done = SC.clean(raw, steps); target = tg; prep = null;
       const after = SC.profile(done.table), out = {
-        after, records: done.records.map(({ removed, ...r }) => r), changes: done.changes, cellCount: done.cells.length, removed: done.removed.length, cols: done.table.cols, rows: done.table.rows.length,
+        after, records: done.records.map(({ removed, ...r }) => r), changes: done.changes, cellCount: done.cells.length, removed: done.removed.filter(r => !r.reason).length, extra: done.removed.filter(r => r.reason).length, cols: done.table.cols, rows: done.table.rows.length,
       };
       if (target) {
         fillAuto(done.table.cols);
-        prep = SC.prepare(done.table, target);
+        prep = SC.prepare(done.table, target, listsFor(target));
         out.target = {
           fields: target.fields.map((f, k) => {
             const j = done.table.cols.indexOf(f.source), bad = prep.badFields.filter(b => b.includes(k)).length; let loose = [];
             if (j >= 0 && f.allowed && f.allowed.length) loose = [...SC.count(done.table.rows.map(r => SC.strip(r[j])).filter(Boolean))].filter(([v]) => !f.allowed.includes(v)).sort((a, b) => b[1] - a[1]).slice(0, 60);
-            return { source: f.source, reason: f.reason, bad, loose };
+            const L = f.lookup && lists.get(f.lookup.ref);
+            return { source: f.source, reason: f.reason, bad, loose, listCols: L ? L.cols : null };
           }),
           ready: prep.ready.length, fix: prep.fix.length, reasons: prep.reasons, unused: prep.unused, empty: prep.empty,
         };
@@ -101,9 +122,9 @@ const Core = (() => {
       if (what === 'ready') return book('load_ready', prep.fields, prep.ready);
       if (what === 'cleaned') return book('cleaned', t.cols, t.rows);
       if (what === 'fix') { const mark = new Set(); prep.badFields.forEach((b, i) => b.forEach(k => mark.add(`${i}:${k + 2}`))); return book('rows_to_fix', ['source_row', 'problems', ...prep.fields], prep.fix.map((r, i) => [prep.fixNums[i], prep.problems[i].join('; '), ...r]), mark); }
-      if (what === 'log') return book('change_log', ['source_row', 'column_name', 'before', 'after', 'step'], [...done.cells, ...done.removed.map(r => [r.row, '(whole row)', r.values.join(' | '), `removed, duplicate of row ${r.kept}`, 'dedupe_rows'])]);
+      if (what === 'log') return book('change_log', ['source_row', 'column_name', 'before', 'after', 'step'], [...done.cells, ...done.removed.map(r => [r.row, '(whole row)', r.values.join(' | '), r.reason ? `removed, ${r.reason}` : `removed, duplicate of row ${r.kept}`, r.reason ? 'remove_extra_rows' : 'dedupe_rows'])]);
       if (what === 'setup') return { name: `${stem}_setup.json`, data: JSON.stringify(setup(steps), null, 2) + '\n' };
-      if (what === 'report') return { name: `${stem}_report.html`, data: buildReport({ file: meta(), before, after: SC.profile(t), clean: done, prep, target, near }) };
+      if (what === 'report') return { name: `${stem}_report.html`, data: buildReport({ file: meta(), before, after: SC.profile(t), clean: done, prep, target, near, checked: target ? Object.keys(listsFor(target)) : [] }) };
       throw new Error('Unknown export.');
     },
   };
@@ -115,6 +136,7 @@ const Core = (() => {
       out.fields = target.fields.map(f => {
         const o = { name: f.name, source: f.source || '' };
         for (const k of ['type', 'required', 'unique', 'max_length', 'min', 'max', 'allowed', 'pattern', 'default', 'map']) { const v = f[k]; if (v === undefined || v === null || v === '' || v === false || (k === 'type' && v === 'text') || (typeof v === 'object' && !Object.keys(v).length)) continue; o[k] = ['max_length', 'min', 'max'].includes(k) ? +v : v; }
+        if (f.lookup) o.lookup = { file: f.lookup.file, column: f.lookup.column };
         return o;
       });
       out.settings = { extra_columns: 'ignore' };

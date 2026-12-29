@@ -34,8 +34,8 @@ const STEP = {
   normalize_dates: ['Fix dates', 'One format, and settle month first or day first', s => `One date format in ${list(s.columns)}${s.day_first ? ', day first' : ''}`],
   normalize_phone: ['Fix phone numbers', 'One format, extensions kept', s => `One phone format in ${list(s.columns)}`],
   normalize_state: ['Fix US states', 'New Jersey, N.J. and nj all become NJ', s => `US states as ${s.format === 'name' ? 'names' : 'two letters'} in ${list(s.columns)}`],
-  normalize_case: ['Fix capital letters', 'Title Case, UPPER, lower, or the most common spelling', s => ({ consistent: 'Match capital letters', upper: 'UPPER CASE', lower: 'Lower case', title: 'Title Case' }[s.mode] || 'Match capital letters') + ` in ${list(s.columns)}`],
-  normalize_numbers: ['Fix numbers', 'Take out $ signs and commas', s => `Plain numbers in ${list(s.columns)}`],
+  normalize_case: ['Fix capital letters', 'Title Case, UPPER, lower, or the style the column uses', s => ({ consistent: 'Match capital letters', upper: 'UPPER CASE', lower: 'Lower case', title: 'Title Case' }[s.mode] || 'Match capital letters') + ` in ${list(s.columns)}`],
+  normalize_numbers: ['Fix numbers', 'Take out $ signs and commas, and turn 48k into 48000', s => `Plain numbers in ${list(s.columns)}`],
   pad_zeros: ['Put back leading zeros', 'ZIP codes and IDs that lost their 0s', s => `${s.width}-digit codes in ${list(s.columns)}`],
   fill_down: ['Fill down', 'Blank cells take the value above', s => `Fill down ${list(s.columns)}`],
   fill_missing: ['Fill blanks', 'With one value you choose', s => `Fill blanks in ${list(s.columns)} with "${s.value}"`],
@@ -45,10 +45,12 @@ const STEP = {
   trim_whitespace: ['Trim spaces', 'Extra spaces at the ends and in the middle', s => `Trim spaces in ${list(s.columns)}`],
   remove_hidden_characters: ['Remove hidden characters', '', () => 'Remove hidden characters'],
   fix_encoding: ['Repair broken accents', '', () => 'Repair broken accents and quotes'],
+  remove_extra_rows: ['Remove rows that are not records', 'Repeated headers, totals, section headings, and notes', s => s.lone ? 'Remove rows that hold one value' : 'Remove headings, totals, and notes'],
+  add_row_colors: ['Keep row colors', 'Write each colored row\'s color in a column', s => `Row colors in ${s.into || 'row_color'}`],
   drop_empty_columns: ['Remove empty columns', '', () => 'Remove empty columns'],
 };
 const MENU = ['split_column', 'merge_columns', 'map_values', 'dedupe_rows', 'find_replace', 'normalize_dates', 'normalize_phone', 'normalize_state', 'normalize_case', 'normalize_numbers', 'pad_zeros', 'fill_down', 'fill_missing', 'blank_placeholders', 'drop_columns'];
-const FIX_LABEL = { placeholder: 'Make them blank', excel_errors: 'Make them blank', whitespace: 'Trim spaces', casing: 'Match capitals', duplicate_key: 'Merge them', duplicate_rows: 'Remove copies', empty_column: 'Remove it', similar_values: 'Review and match', hidden_characters: 'Remove them', broken_encoding: 'Repair', lost_zeros: 'Put zeros back', phone_formats: 'Use one format', full_names: 'Split names', date_formats: 'Use one format', ambiguous_dates: 'Set the order' };
+const FIX_LABEL = { extra_rows: 'Remove them', lone_values: 'Remove them', row_colors: 'Keep in a column', short_amounts: 'Write them out', placeholder: 'Make them blank', excel_errors: 'Make them blank', whitespace: 'Trim spaces', casing: 'Match capitals', duplicate_key: 'Merge them', duplicate_rows: 'Remove copies', empty_column: 'Remove it', similar_values: 'Review and match', hidden_characters: 'Remove them', broken_encoding: 'Repair', lost_zeros: 'Put zeros back', phone_formats: 'Use one format', full_names: 'Split names', date_formats: 'Use one format', ambiguous_dates: 'Set the order' };
 const TYPE = { text: 'Text', integer: 'Whole number', decimal: 'Number', date: 'Date', email: 'Email', phone: 'Phone', boolean: 'Yes or no', categorical: 'Set of values', empty: 'Empty' };
 
 // ---- running -------------------------------------------------------------------
@@ -96,7 +98,7 @@ async function takeFile(f) {
 }
 function applySetup(d) {
   S.steps = d.steps.filter(s => SC.STEPS[s.type]).map(withId);
-  S.target = Array.isArray(d.fields) ? { target: d.target || 'Target system', fields: d.fields.map(f => { const o = { ...f, source: f.source ?? f.name, auto: false }; if (d.key && f.name === d.key) o.unique = o.required = true; delete o.lookup; delete o.map_file; return o; }) } : null;
+  S.target = Array.isArray(d.fields) ? { target: d.target || 'Target system', fields: d.fields.map(f => { const o = { ...f, source: f.source ?? f.name, auto: false }; if (o.lookup) o.lookup = { file: o.lookup.file, column: o.lookup.column }; if (d.key && f.name === d.key) o.unique = o.required = true; delete o.map_file; return o; }) } : null;
 }
 function chooseFile(accept, then) { const i = $('#file'); i.value = ''; i.accept = accept; i.onchange = () => { if (i.files[0]) then(i.files[0]); }; i.click(); }
 
@@ -139,7 +141,7 @@ function fixTab() {
   const counts = {}; r.records.forEach(x => { (counts[x.at] = counts[x.at] || []).push(x); });
   return `${safe.length ? `<div><h2>${many(safe.length, 'problem')} with a safe fix</h2></div>
     <button type="button" class="btn go big wide" id="safe" data-act="safe">Fix ${safe.length === 1 ? 'it' : `all ${safe.length}`}</button>
-    <p class="help">Spaces, date formats, capital letters, and exact copies. You can undo any of them.</p>
+    <p class="help">Such as spaces, date formats, repeated headers, and exact copies. You can undo any of them.</p>
     <details class="fold" data-keep="safe"${S.open.has('safe') ? ' open' : ''}><summary>See what they are</summary><div><ul class="steps">${safe.map(i => `<li><span>${esc(plainly(i.title))}</span><button type="button" class="btn quiet" data-act="show" data-i="${i.i}">Show rows</button></li>`).join('')}</ul></div></details>` : ''}
   ${look.length ? `<h2>${safe.length ? 'Then decide' : 'Your call'} (${look.length})</h2>${look.map(issueCard).join('')}` : safe.length ? '' : `<div class="card"><span class="tag ok">Clean</span><h3>Nothing left to decide here</h3><p>Next, match the columns to the new system, or download the cleaned file.</p><div class="row"><button type="button" class="btn go" data-tab="match">Match columns</button><button type="button" class="btn" data-tab="get">Download</button></div></div>`}
   ${hidden ? `<button type="button" class="btn quiet" data-act="unskip">Bring back ${many(hidden, 'skipped finding')}</button>` : ''}
@@ -151,7 +153,7 @@ function fixTab() {
 function issueCard(i) {
   const btn = (act, label, cls = '') => `<button type="button" class="btn ${cls}" data-act="${act}" data-i="${i.i}">${label}</button>`;
   const main = i.code === 'ambiguous_dates' && i.fix ? btn('monthfirst', 'Month first') + btn('fix', 'Day first') : i.fix ? btn(['similar_values', 'duplicate_key', 'full_names'].includes(i.code) ? 'edit' : 'fix', FIX_LABEL[i.code] || 'Fix', 'go') : '';
-  return `<article class="card"><span class="tag ${i.severity === 'error' ? 'bad' : i.severity === 'info' ? 'plain' : ''}">${i.severity === 'error' ? 'Would break the load' : i.severity === 'info' ? 'Good to know' : 'Check'}</span><h3>${esc(plainly(i.title))}</h3><p>${esc(i.detail)}</p>${i.samples.length ? `<p class="ex">${i.samples.slice(0, 4).map(esc).join('<br>')}</p>` : ''}<div class="row">${main}${i.column || ['placeholder', 'excel_errors'].includes(i.code) ? btn('show', 'Show rows') : ''}${btn('skip', 'Skip', 'quiet')}</div></article>`;
+  return `<article class="card"><span class="tag ${i.severity === 'error' ? 'bad' : i.severity === 'info' ? 'plain' : ''}">${i.severity === 'error' ? 'Would break the load' : i.severity === 'info' ? 'Good to know' : 'Check'}</span><h3>${esc(plainly(i.title))}</h3><p>${esc(i.detail)}</p>${i.samples.length ? `<p class="ex">${i.samples.slice(0, 4).map(esc).join('<br>')}</p>` : ''}<div class="row">${main}${i.column || ['placeholder', 'excel_errors', 'lone_values', 'row_colors'].includes(i.code) ? btn('show', 'Show rows') : ''}${btn('skip', 'Skip', 'quiet')}</div></article>`;
 }
 
 function matchTab() {
@@ -161,7 +163,7 @@ function matchTab() {
   const found = r.fields.filter(f => f.source).length, cols = S.res.cols;
   return `<div><h2>${found} of ${T.fields.length} fields matched</h2></div><p class="lede">${r.fix ? `${many(r.fix, 'row')} would be refused. Open a field's rules to see why.` : 'Check each match, then add the rules the new system has.'}</p>
   <label class="f">New system<input id="tname" data-ch="tname" value="${esc(T.target)}" maxlength="80"></label>
-  <div class="map">${T.fields.map((f, i) => { const x = r.fields[i], rules = [f.required && 'required', f.unique && 'no repeats', f.type && f.type !== 'text' && TYPE[f.type].toLowerCase(), f.max_length && `up to ${f.max_length} characters`, f.allowed && f.allowed.length && many(f.allowed.length, 'allowed value'), f.pattern && 'pattern', f.default && 'default'].filter(Boolean);
+  <div class="map">${T.fields.map((f, i) => { const x = r.fields[i], rules = [f.required && 'required', f.unique && 'no repeats', f.type && f.type !== 'text' && TYPE[f.type].toLowerCase(), f.max_length && `up to ${f.max_length} characters`, f.allowed && f.allowed.length && many(f.allowed.length, 'allowed value'), f.pattern && 'pattern', f.lookup && `in ${f.lookup.file}`, f.default && 'default'].filter(Boolean);
     return `<div class="fieldrow"><div class="top"><h3>${esc(f.name)}</h3>${x.bad ? `<span class="tag bad">${many(x.bad, 'row')} to fix</span>` : x.source || f.default ? `<span class="tag ok">Ready</span>` : '<span class="tag plain">Empty</span>'}</div>
     <label class="f"><span class="sr">Column for ${esc(f.name)}</span><select id="src-${i}" data-ch="source" data-k="${i}"><option value="">Leave empty</option>${cols.map(c => `<option${c === x.source ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>${x.reason && f.auto !== false ? `<small>${x.reason === 'same name' ? 'Same name.' : `Suggested, ${esc(x.reason)}. Check it.`}</small>` : ''}</label>
     <details data-keep="f${i}"${S.open.has('f' + i) ? ' open' : ''}><summary>Rules${rules.length ? ': ' + esc(rules.join(', ')) : ''}</summary><div>${ruleForm(f, i, x)}</div></details></div>`; }).join('')}</div>
@@ -177,6 +179,7 @@ function ruleForm(f, i, x) {
   <div class="grid2"><label class="f">Kind<select id="type-${i}" data-ch="rule" data-k="${i}" data-r="type">${SC.TYPES.map(t => `<option value="${t}"${(f.type || 'text') === t ? ' selected' : ''}>${TYPE[t]}</option>`).join('')}</select></label>${inp('max_length', 'Longest length', 'number', 'min="1" inputmode="numeric"')}</div>
   <label class="f">Allowed values<small>Separate with commas</small><input id="allowed-${i}" data-ch="rule" data-k="${i}" data-r="allowed" value="${esc((f.allowed || []).join(', '))}"></label>
   ${loose.length ? `<fieldset class="f"><legend>Match your values to theirs</legend><div class="vals">${loose.map(([v, n], j) => `<div><span>${esc(v)} <small>${many(n, 'row')}</small></span><select id="m-${i}-${j}" aria-label="New value for ${esc(v)}" data-ch="mapval" data-k="${i}" data-v="${esc(v)}"><option value="">No match yet</option>${f.allowed.map(a => `<option${map[v] === a ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></div>`).join('')}</div>${loose.some(([v]) => !map[v] && guess(v, f.allowed)) ? `<button type="button" class="btn" data-act="guess" data-k="${i}">Fill in the likely matches</button>` : ''}</fieldset>` : ''}
+  <div class="f"><b>Must be in another list</b><small>Such as a company ID that has to exist in the company file</small>${f.lookup ? x.listCols ? `<label class="row"><span>In ${esc(f.lookup.file)}, column</span><select id="look-${i}" data-ch="lookcol" data-k="${i}">${x.listCols.includes(f.lookup.column) ? '' : '<option value="" selected>Choose a column</option>'}${x.listCols.map(c => `<option${c === f.lookup.column ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : `<p class="help">Open ${esc(f.lookup.file)} again to run this check.</p>` : ''}<div class="row"><button type="button" class="btn" id="lookup-${i}" data-act="lookup" data-k="${i}">${f.lookup ? x.listCols ? 'Use another file' : 'Open it' : 'Choose the file'}</button>${f.lookup ? `<button type="button" class="btn quiet" data-act="nolookup" data-k="${i}">Stop checking</button>` : ''}</div></div>
   <details data-keep="more${i}"${S.open.has('more' + i) ? ' open' : ''}><summary>More rules</summary><div><div class="grid2">${inp('min', 'Smallest number', 'number', 'step="any"')}${inp('max', 'Largest number', 'number', 'step="any"')}</div>${inp('default', 'Use this when blank')}${inp('pattern', 'Pattern (regular expression)', 'text', 'autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="C-[0-9]{4}"')}</div></details>
   <button type="button" class="btn quiet" data-act="dropfield" data-k="${i}">Remove this field</button>`;
 }
@@ -185,14 +188,14 @@ function guess(v, allowed) { const a = v.toLowerCase(), same = allowed.filter(x 
 function getTab() {
   const r = S.res, t = r.target, seg = `<div class="row"><span id="fmt">File type</span><span class="seg" role="group" aria-labelledby="fmt">${['csv', 'xlsx'].map(f => `<button type="button" id="fmt-${f}" data-act="format" data-f="${f}" aria-pressed="${S.format === f}">${f === 'csv' ? 'CSV' : 'Excel'}</button>`).join('')}</span></div>`;
   const dl = (what, name, sub, ext) => `<button type="button" id="dl-${what}" data-act="save" data-w="${what}"><span><b>${name}</b><span>${sub}</span></span><i>${ext}</i></button>`, ext = S.format === 'csv' ? 'CSV' : 'Excel';
-  const sum = t ? t.ready + t.fix : r.rows, ok = sum + r.removed === S.file.rows;
+  const sum = t ? t.ready + t.fix : r.rows, ok = sum + r.removed + r.extra === S.file.rows, open = t ? S.target.fields.filter((f, i) => f.lookup && !(t.fields[i].listCols || []).includes(f.lookup.column)) : [];
   const near = S.near ? (S.near.skipped ? '<p class="help">This check stops at 5,000 rows. Filter the file and check it in parts.</p>' : S.near.pairs.length ? `<ul class="steps">${S.near.pairs.slice(0, 30).map(p => `<li style="grid-template-columns:1fr"><span><b>Row ${p.a} and row ${p.b}</b>, ${Math.round(p.score * 100)}% alike<small>${esc(p.ta)}</small><small>${esc(p.tb)}</small></span></li>`).join('')}</ul>` : '<p class="help">No rows look almost the same.</p>') : '<button type="button" class="btn" id="near" data-act="near">Look for them</button>';
-  return `${t ? `<h2>${t.fix ? `${num(t.ready)} of ${many(sum, 'row')} ready` : t.ready ? 'Every row is ready to load' : 'No rows to load'}</h2>
-    <div class="tally"><div><b>${num(t.ready)}</b><span>ready to load</span></div><div><b>${num(t.fix)}</b><span>to fix</span></div><div><b>${num(r.removed)}</b><span>copies removed</span></div></div>`
+  return `${t ? `<h2>${open.length ? 'One check is still open' : t.fix ? `${num(t.ready)} of ${many(sum, 'row')} ready` : t.ready ? 'Every row is ready to load' : 'No rows to load'}</h2>
+    <div class="tally${r.extra ? ' four' : ''}"><div><b>${num(t.ready)}</b><span>ready to load</span></div><div><b>${num(t.fix)}</b><span>to fix</span></div><div><b>${num(r.removed)}</b><span>copies removed</span></div>${r.extra ? `<div><b>${num(r.extra)}</b><span>not records</span></div>` : ''}</div>${open.length ? `<p class="err" role="alert">Not checked: ${open.map(f => `${esc(f.name)} needs ${esc(f.lookup.file)}`).join(', ')}. Open it in that field's rules on the Match tab, or stop checking there.</p>` : ''}`
     : `<h2>Your cleaned file</h2><p class="lede">${many(r.changes, 'change')} made. <button type="button" class="btn quiet" style="padding:0" data-tab="match">Match it to a new system</button> to also split out the rows it would refuse.</p>`}
-  <p class="help">Row check: ${num(S.file.rows)} in the file = ${t ? `${num(t.ready)} ready + ${num(t.fix)} to fix` : `${num(r.rows)} cleaned`} + ${num(r.removed)} copies removed. ${ok ? 'It adds up.' : 'It does not add up. Please report this.'}</p>
-  ${seg}<div class="dl">${t ? `<button type="button" class="btn go big wide" id="dl-ready" data-act="save" data-w="ready"${t.ready ? '' : ' disabled'}>Download the load-ready file</button>${t.fix ? dl('fix', 'Rows to fix', 'Row numbers and reasons, to send back', ext) : ''}` : `<button type="button" class="btn go big wide" id="dl-cleaned" data-act="save" data-w="cleaned">Download the cleaned file</button>`}
-  ${dl('report', 'Report to sign off', 'Before and after, changes, and open problems', 'HTML')}${r.cellCount || r.removed ? dl('log', 'Change log', `${many(r.cellCount, 'cell')} before and after`, ext) : ''}${dl('setup', 'Setup for next time', 'Repeats these choices here or in the Python app', 'JSON')}${t ? dl('cleaned', 'Cleaned file', 'With your own column names', ext) : ''}</div>
+  <p class="help">Row check: ${num(S.file.rows)} in the file = ${t ? `${num(t.ready)} ready + ${num(t.fix)} to fix` : `${num(r.rows)} cleaned`} + ${num(r.removed)} copies removed${r.extra ? ` + ${num(r.extra)} rows that are not records` : ''}. ${ok ? 'It adds up.' : 'It does not add up. Please report this.'}</p>
+  ${seg}<div class="dl">${t ? `<button type="button" class="btn go big wide" id="dl-ready" data-act="save" data-w="ready"${t.ready && !open.length ? '' : ' disabled'}>Download the load-ready file</button>${t.fix ? dl('fix', 'Rows to fix', 'Row numbers and reasons, to send back', ext) : ''}` : `<button type="button" class="btn go big wide" id="dl-cleaned" data-act="save" data-w="cleaned">Download the cleaned file</button>`}
+  ${dl('report', 'Report to sign off', 'Before and after, changes, and open problems', 'HTML')}${r.cellCount || r.removed || r.extra ? dl('log', 'Change log', `${many(r.cellCount, 'cell')} before and after`, ext) : ''}${dl('setup', 'Setup for next time', 'Repeats these choices here or in the Python app', 'JSON')}${t ? dl('cleaned', 'Cleaned file', 'With your own column names', ext) : ''}</div>
   ${t && t.reasons.length ? `<div class="card"><h3>Why rows need a fix</h3><ul class="steps">${t.reasons.slice(0, 12).map(x => `<li><span>${esc(x[0])}<small>${many(x[1], 'row')}</small></span><button type="button" class="btn quiet" data-act="reason" data-r="${esc(x[0])}">Show</button></li>`).join('')}</ul></div>` : ''}
   <div class="card"><h3>Rows that look almost the same</h3>${S.near ? '' : '<p>The same person typed in twice, with a small difference.</p>'}${near}</div>`;
 }
@@ -320,6 +323,14 @@ const ACT = {
   addfield: () => dialog('Add a field', txt('n', 'Field name'), 'Add', async f => { const n = f.elements.n.value.trim(); if (!n) return 'Type a name.'; if (S.target.fields.some(x => x.name === n)) return 'That field is already there.'; S.target.fields.push({ name: n, source: '' }); await run('Field added.'); }),
   dropfield: b => { S.target.fields.splice(+b.dataset.k, 1); S.open.clear(); if (!S.target.fields.length) S.target = null; return run('Field removed.'); },
   cleartarget: () => { S.target = null; S.open.clear(); return run(); },
+  lookup: b => chooseFile('.csv,.tsv,.txt,.xlsx,.xlsm', async f => {
+    const t = S.target && S.target.fields[+b.dataset.k]; if (!t) return;
+    try { const was = t.lookup, r = await call('list', { data: await f.arrayBuffer(), name: f.name, field: t.name, source: t.source }); t.lookup = { file: f.name, ref: r.ref, column: was && r.cols.includes(was.column) ? was.column : r.column };
+      for (const o of S.target.fields) if (o.lookup && !o.lookup.ref && o.lookup.file === f.name) o.lookup.ref = r.ref; // one file can serve several fields of a saved setup
+     } catch (e) { S.error = e.message; return draw(); }
+    await run(); const n = S.res.target.fields[+b.dataset.k].bad; say(n ? `${many(n, 'row')} to fix in ${t.name}.` : `Every ${t.name} is in ${f.name}.`);
+  }),
+  nolookup: b => { delete S.target.fields[+b.dataset.k].lookup; return run('No longer checked.'); },
   guess: b => { const k = +b.dataset.k, f = S.target.fields[k]; f.map = { ...f.map }; S.res.target.fields[k].loose.forEach(([v]) => { const g = guess(v, f.allowed); if (g && !f.map[v]) f.map[v] = g; }); return run('Likely matches filled in.'); },
   format: b => { S.format = b.dataset.f; draw(); },
   near: async b => { b.disabled = true; b.textContent = 'Looking...'; S.near = await call('near'); draw(); say(S.near.skipped ? 'Too many rows for this check.' : many(S.near.pairs.length, 'pair') + ' found.'); },
@@ -332,6 +343,7 @@ const CH = {
   tname: e => { S.target.target = e.value.trim() || 'New system'; },
   source: e => { const f = S.target.fields[+e.dataset.k]; f.source = e.value; f.auto = false; return run(); },
   rule: e => { const f = S.target.fields[+e.dataset.k], k = e.dataset.r, v = e.type === 'checkbox' ? e.checked : e.value; f[k] = k === 'allowed' ? v.split(',').map(x => x.trim()).filter(Boolean) : v; if (k === 'pattern' && v) { try { SC.pyRegex(`^(?:${v})$`); } catch (x) { f[k] = ''; S.error = 'That pattern is not valid. Check the brackets.'; return draw(); } } return run(); },
+  lookcol: e => { S.target.fields[+e.dataset.k].lookup.column = e.value; return run(); },
   mapval: e => { const f = S.target.fields[+e.dataset.k]; f.map = { ...f.map }; if (e.value) f.map[e.dataset.v] = e.value; else delete f.map[e.dataset.v]; return run(); },
 };
 document.addEventListener('click', e => {

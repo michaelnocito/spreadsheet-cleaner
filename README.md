@@ -178,8 +178,10 @@ spreadsheet-cleaner clean next_delivery.xlsx --recipe recipe.yml
 | `normalize_dates` | One format; `day_first` settles 03/04/2024, `ambiguous: keep` leaves it alone |
 | `normalize_phone` | `+18565550101`, `(856) 555-0101`, or digits; extensions kept |
 | `normalize_state` | US states as codes or names |
-| `normalize_case` | Title, upper, lower, or the most common spelling |
-| `normalize_numbers` | Currency signs and thousands separators out; `12,50` becomes `12.50` |
+| `normalize_case` | Title, upper, lower, or the style the column uses |
+| `normalize_numbers` | Currency signs, codes, and thousands separators out; `12,50` becomes `12.50`, `48k` becomes `48000` |
+| `remove_extra_rows` | Repeated headers, totals, section headings, and notes out. `lone: true` also takes rows that hold one value |
+| `add_row_colors` | Writes each colored row's color into a column, `row_color` unless you name one |
 | `pad_zeros` | ZIP codes and IDs that lost their leading zeros |
 | `find_replace` | Text or a pattern, in one column or all |
 | `fill_down`, `fill_missing` | Blanks from the row above, or with one value |

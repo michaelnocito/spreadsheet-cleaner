@@ -91,7 +91,8 @@ def load_recipe(path: str | Path) -> Recipe:
 def default_recipe(report: QualityReport) -> Recipe:
     """Build a safe, sensible cleaning recipe from a profile.
 
-    Repairs hidden characters and broken encoding where they were found, trims
+    Takes out rows that are surely not records, such as repeated headers and
+    totals. Repairs hidden characters and broken encoding where they were found, trims
     every column, standardizes dates and numbers on the columns that are those
     types, makes categorical casing consistent, removes exact duplicate rows, and
     drops empty columns. It never fills missing values, merges records, or
@@ -100,6 +101,8 @@ def default_recipe(report: QualityReport) -> Recipe:
     """
     found = {i.code for i in report.issues}
     steps: list[Step] = []
+    if "extra_rows" in found:
+        steps.append(Step(type="remove_extra_rows", columns=ALL))
     if "broken_encoding" in found:
         steps.append(Step(type="fix_encoding", columns=ALL))
     if "hidden_characters" in found:
@@ -110,6 +113,8 @@ def default_recipe(report: QualityReport) -> Recipe:
     # "555 123 4567" also reads as a number, so phone columns are left out by name.
     number_cols = [c.name for c in report.columns
                    if c.inferred_type in ("integer", "decimal") and not is_phone_name(c.name)]
+    mixed_money = {i.column for i in report.issues if i.code == "mixed_currency"}
+    number_cols = [c for c in number_cols if c not in mixed_money]
 
     # Standardize casing/spelling on the columns the consistency check flagged,
     # plus any categorical/boolean columns (safe to canonicalize, never free text).

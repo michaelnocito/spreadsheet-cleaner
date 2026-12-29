@@ -5,7 +5,7 @@
    Web Worker or in Node. */
 const SC = (() => {
   'use strict';
-  const VERSION = '0.5.1';
+  const VERSION = '0.5.2';
 
   // ---- text ------------------------------------------------------------------
   const WS = '[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
@@ -143,8 +143,22 @@ const SC = (() => {
     return mf && df ? 'mixed' : mf ? 'month_first' : df ? 'day_first' : 'unknown';
   }
   const isScientific = v => /^-?\d(?:\.\d+)?[eE]\+\d{1,3}$/.test(strip(v));
+  /* "USD 75" and "US$75" are amounts. "US-1001", "US 66" and "CAD200" are more likely codes. */
+  const CODES = 'USD|CAD|AUD|NZD|EUR|GBP|JPY|CHF|INR|MXN|SEK|NOK|DKK|SGD|HKD|ZAR|BRL|PLN';
+  const CODE_RE = new RegExp(`^(-?\\(?)(?:(?:${CODES})(?:\\s+(?=[-$\\u20ac\\u00a3\\u00a5\\d.(])|(?=[$\\u20ac\\u00a3\\u00a5]))|US(?=\\$))|(?<=[\\d.)])[\\s]*(?:${CODES})(?=\\)?$)`, 'gi');
+  const dropCode = v => v.replace(CODE_RE, (m, a) => a || '');
+  /* An amount written short, like 48k or $1.5K. */
+  const SHORT = '[0-9][0-9,]*(?:\\.[0-9]+)?[ \\u00a0]*[kK]', SIGN = '[$\\u20ac\\u00a3\\u00a5]';
+  const THOUSANDS = new RegExp(`^(?:(?:-?${SIGN}?|${SIGN} ?-) ?${SHORT}|\\(${SIGN}? ?${SHORT}\\))$`), isThousands = v => THOUSANDS.test(dropCode(strip(v)));
+  function expandThousands(value) {
+    const v = cleanNumber(dropCode(strip(value)).replace(/k/gi, '')), neg = v.startsWith('-'), [a, b = ''] = v.replace('-', '').split('.');
+    const whole = (a + b.padEnd(3, '0').slice(0, 3)).replace(/^0+(?=\d)/, ''), rest = b.slice(3).replace(/0+$/, '');
+    return (neg ? '-' : '') + whole + (rest ? '.' + rest : '');
+  }
+  const SYMBOL = [['$', 'USD'], ['\u20ac', 'EUR'], ['\u00a3', 'GBP'], ['\u00a5', 'JPY']];
+  const currencyOf = v => { const m = new RegExp(`(?<![A-Za-z])(${CODES})(?![A-Za-z])`, 'i').exec(v); return m ? m[1].toUpperCase() : (SYMBOL.find(s => v.includes(s[0])) || ['', ''])[1]; };
   function cleanNumber(value) {
-    let v = strip(value);
+    let v = strip(dropCode(strip(value)));
     const neg = v.startsWith('(') && v.endsWith(')');
     if (neg) v = v.slice(1, -1);
     v = v.replace(/[$\u20ac\u00a3\u00a5% \u00a0\u202f]/g, '');
@@ -279,21 +293,129 @@ const SC = (() => {
   /* bytes -> table. opts: {sheet, headerRow} */
   async function load(bytes, name, opts = {}) {
     const ext = (/\.[^.]+$/.exec(name.toLowerCase()) || [''])[0];
-    let rows, sheets = [], sheet = null;
+    let rows, sheets = [], sheet = null, colors = null;
     if (['.csv', '.tsv', '.txt'].includes(ext)) {
       const text = decode(bytes);
       if (strip(text) === '') throw new LoadError(`The file appears to be empty: ${name}`);
       rows = parseCsv(text, pickDelimiter(text));
     } else if (['.xlsx', '.xlsm', '.xls'].includes(ext)) {
       if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new LoadError(`${name} is password protected or saved in the old .xls format. Open it in Excel, remove the password, and save it as .xlsx.`);
-      ({ rows, sheets, sheet } = await XLSXLite.read(bytes, opts.sheet));
+      ({ rows, sheets, sheet, colors } = await XLSXLite.read(bytes, opts.sheet));
     } else throw new LoadError(`This file type (${ext || 'none'}) is not supported. Use a .csv, .tsv, .txt, or .xlsx file.`);
     if (opts.headerRow && opts.headerRow > Math.max(rows.length, 1)) throw new LoadError(`Header row ${opts.headerRow} is outside the file (${rows.length} rows).`);
     const t = shape(rows, opts.headerRow ? opts.headerRow - 1 : detectHeader(rows));
-    return Object.assign(t, { name, sheet, sheets });
+    const extra = new Set(colors && colors.size ? extraRows(t.cols, t.rows).filter(r => r.sure).map(r => r.i) : []);
+    return Object.assign(t, { name, sheet, sheets, colors: colors ? meaningfulColors(colors, t.nums.filter((_, i) => !extra.has(i))) : new Map() });
+  }
+
+  // ---- rows that are not records ---------------------------------------------
+  const TOTAL_RE = /^(?:(?:(?:grand|sub|running|report|overall)[\s-]*)?totals?(?:\s*:[^]*|\s+(?:for|of)(?![\p{L}\p{N}_])[^]*)?|[^]*(?<![\p{L}\p{N}_])(?:sub-?)?totals?\s*:?)$/iu;
+  const shapeOf = v => v.replace(/[0-9]+/g, '9').replace(/\p{L}+/gu, 'A');
+  /* Repeated headers, totals, headings and notes. Only the sure ones are removed by the safe fixes. */
+  function extraRows(cols, rows) {
+    const names = cols.map(c => cf(strip(c.replace(/\.\d+$/, '')))), cells = rows.map(r => r.map(strip)), filled = cells.map(r => r.filter(Boolean).length);
+    const usual = [...filled].sort((a, b) => a - b)[Math.floor(filled.length / 2)] || 0, found = [], usualShape = new Map();
+    const shapeAt = j => {
+      if (!usualShape.has(j)) {
+        const c = count(cells.filter((r, i) => filled[i] * 2 >= usual && r[j]).map(r => shapeOf(r[j]))); let top = ['', 0], all = 0;
+        for (const e of c) { all += e[1]; if (e[1] > top[1] || (e[1] === top[1] && e[0] > top[0])) top = e; }
+        usualShape.set(j, top[0].includes('9') && top[1] * 10 >= 7 * all ? top[0] : null);
+      }
+      return usualShape.get(j);
+    };
+    let group = new Map(); const whole = new Map(); // each column's sum since the last heading or total, and in all
+    const amount = v => !v ? null : isThousands(v) ? +expandThousands(v) : isNumber(v) ? +cleanNumber(v) : null;
+    const add = row => row.forEach((v, j) => { const x = amount(v); if (x !== null) for (const s of [group, whole]) s.set(j, (s.get(j) || 0) + x); });
+    const addsUp = row => row.some((v, j) => { const x = amount(v); return x !== null && [group, whole].some(s => s.has(j) && Math.abs(s.get(j) - x) < 0.01); });
+    let last = -1; filled.forEach((n, i) => { if (n * 2 >= usual) last = i; });
+    cells.forEach((row, i) => {
+      const n = filled[i], same = row.filter((v, j) => v && cf(v) === names[j]).length;
+      if (same >= 2 && same * 5 >= n * 4) { found.push({ i, kind: 'repeated header', sure: true }); group = new Map(); return; }
+      if (!n) return; // a step can empty a row
+      if (usual < 3 || n >= usual) return add(row);
+      if (n >= 2) {
+        const others = row.filter(v => v && !TOTAL_RE.test(v)), numeric = others.filter(isNumber);
+        // A value that fits an ID column means a real record that says "Total" somewhere.
+        if (row.some((v, j) => v && shapeAt(j) === shapeOf(v) && (j === 0 || shapeOf(v).includes('A')))) return add(row);
+        if (!(others.length < n && numeric.length && (n <= Math.max(2, Math.floor(usual / 2)) || numeric.length === others.length))) return add(row);
+        // "Total" alone can be a real value, so it needs an amount that adds up.
+        const sure = row.some(v => v && TOTAL_RE.test(v) && !/^totals?\s*:?$/i.test(v)) || addsUp(row);
+        found.push({ i, kind: 'total', sure }); if (sure) group = new Map(); else add(row); return;
+      }
+      const j = row.findIndex(Boolean), v = row[j], s = shapeAt(j);
+      found.push({ i, kind: i < last ? 'section heading' : 'note', sure: s !== null && shapeOf(v) !== s && (/\s/.test(v) || !/\p{Nd}/u.test(v)) }); group = new Map();
+    });
+    return found;
+  }
+  const describeRows = found => ['repeated header', 'total', 'section heading', 'note'].map(k => [k, found.filter(r => r.kind === k).length]).filter(x => x[1]).map(([k, n]) => `${n} ${k}${n === 1 ? '' : 's'}`).join(', ');
+
+  // ---- cell colors -------------------------------------------------------------
+  function colorName(rgb) {
+    if (!/^[0-9A-Fa-f]{6}$/.test(rgb)) return 'colored';
+    const [r, g, b] = [0, 2, 4].map(i => parseInt(rgb.slice(i, i + 2), 16)), top = Math.max(r, g, b), low = Math.min(r, g, b), span = top - low;
+    if (low >= 250) return '';
+    if (span < 18) return top >= 40 ? 'gray' : 'black';
+    const hue = top === r ? (60 * (g - b) / span + 360) % 360 : top === g ? 60 * (b - r) / span + 120 : 60 * (r - g) / span + 240;
+    return ([[15, 'red'], [42, 'orange'], [70, 'yellow'], [165, 'green'], [200, 'teal'], [255, 'blue'], [290, 'purple'], [345, 'pink']].find(x => hue < x[0]) || [0, 'red'])[1];
+  }
+  /* cells: row -> Map(column -> color). Colors on most of a column, most rows, or every other row only decorate. */
+  function meaningfulColors(cells, nums) {
+    const total = nums.length, inCol = new Map(), named = new Map(), spots = new Map(); if (!total) return named;
+    for (const r of nums) for (const [c, name] of cells.get(r) || []) { const k = c + '|' + name; inCol.set(k, (inCol.get(k) || 0) + 1); }
+    for (const r of nums) {
+      const c = count([...(cells.get(r) || [])].filter(([c, name]) => inCol.get(c + '|' + name) * 2 <= total).map(x => x[1]));
+      if (c.size) named.set(r, [...c].sort(by(x => -x[1], x => x[0]))[0][0]);
+    }
+    nums.forEach((r, i) => { if (named.has(r)) spots.set(named.get(r), [...(spots.get(named.get(r)) || []), i]); });
+    for (const at of spots.values()) {
+      const gaps = at.slice(1).map((b, i) => b - at[i]);
+      if (at.length * 2 > total || (at.length >= 4 && gaps.filter(g => g === 2).length * 10 >= 7 * gaps.length)) at.forEach(i => named.delete(nums[i]));
+    }
+    return named;
   }
 
   // ---- similar values --------------------------------------------------------
+  const SMALL_WORDS = new Set(['of', 'the', 'and', 'for', 'a', 'an']);
+  function shortWords(value) {
+    const out = []; let run = '';
+    for (const w of [...(fold(value.replace(/^\p{Nd}+\s*[-.)]\s*(?=\P{Nd})/u, '').replace(/[.'\u2019]/g, '')).match(/[a-z0-9]+/g) || []), '']) {
+      if (w.length === 1) { run += w; continue; }
+      if (run) out.push(run); run = ''; if (w) out.push(w);
+    }
+    return out;
+  }
+  function shortens(s, w) {
+    if (s === w) return true;
+    if (s.length >= w.length || s[0] !== w[0]) return false;
+    if (s.length === 1 || (s.length >= 3 && w.startsWith(s))) return true;
+    if (s.length < 3 || s[s.length - 1] !== w[w.length - 1]) return false;
+    let at = 0; for (const c of s) { at = w.indexOf(c, at) + 1; if (!at) return false; } return true;
+  }
+  function fits(s, l) {
+    if (!s.length) return true; if (!l.length) return false;
+    const h = s[0], n = h.length; if (shortens(h, l[0]) && fits(s.slice(1), l.slice(1))) return true;
+    const big = l.map((w, i) => i).filter(i => !SMALL_WORDS.has(l[i]));
+    if (n >= 2 && n <= 5 && big.length >= n && h === big.slice(0, n).map(i => l[i][0]).join('')) return fits(s.slice(1), l.slice(big[n - 1] + 1));
+    return SMALL_WORDS.has(l[0]) && fits(s, l.slice(1));
+  }
+  function isShortForm(short, long) {
+    const a = shortWords(short), b = shortWords(long), A = a.join(''), B = b.join(''), d = s => s.replace(/[^0-9]/g, '');
+    if (!A || !B || d(A) !== d(B)) return false;
+    return A === B || (A.length < B.length && !a.every(w => w.length === 1) && fits(a, b));
+  }
+  /* "Customer" and "Customer Success": whole words, so often two real values. */
+  const isPlainStart = (s, l) => { const a = shortWords(s), b = shortWords(l); return a.length < b.length && a.every((w, i) => w === b[i]); };
+  function linkShortForms(groups, counts, order) {
+    const size = groups.map(g => g.reduce((s, v) => s + counts.get(v), 0)), parent = groups.map((_, i) => i), out = new Map();
+    groups.forEach((g, i) => {
+      const f = groups.map((_, j) => j).filter(j => size[j] > size[i] && g.some(s => groups[j].some(w => isShortForm(s, w) && (size[i] * 4 <= size[j] || !isPlainStart(s, w)))));
+      if (f.length === 1) parent[i] = f[0];
+    });
+    const root = i => { while (parent[i] !== i) i = parent[i]; return i; };
+    groups.forEach((_, i) => { if (!out.has(root(i))) out.set(root(i), []); });
+    groups.map((_, i) => i).sort((a, b) => size[b] - size[a] || a - b).forEach(i => out.get(root(i)).push(...[...groups[i]].sort(order)));
+    return [...out.values()];
+  }
   function groupSimilar(values, typos = true) {
     const counts = count(values.map(strip).filter(Boolean));
     if (counts.size < 2 || counts.size > 600) return [];
@@ -315,10 +437,10 @@ const SC = (() => {
     });
     const merged = new Map();
     for (const k of keys) merged.set(home.get(k), [...(merged.get(home.get(k)) || []), ...byKey.get(k)]);
-    const groups = [];
-    for (const members of merged.values()) {
+    const groups = [], order = by(v => /[!?*#]/.test(v), v => -counts.get(v), v => v), link = typos && counts.size <= 80;
+    for (const members of link ? linkShortForms([...merged.values()], counts, order) : merged.values()) {
       if (new Set(members.map(cf)).size < 2) continue;
-      const ordered = [...members].sort(by(v => -counts.get(v), v => v));
+      const ordered = link ? members : [...members].sort(order);
       groups.push({ canonical: ordered[0], values: ordered, rows: ordered.reduce((s, v) => s + counts.get(v), 0) });
     }
     return groups.sort(by(g => -g.rows, g => g.canonical));
@@ -328,16 +450,30 @@ const SC = (() => {
   const DIMS = ['completeness', 'validity', 'conformity', 'consistency', 'uniqueness', 'structure'];
   const DIM_LABEL = { completeness: 'Completeness', validity: 'Validity', conformity: 'Conformity', consistency: 'Consistency', uniqueness: 'Uniqueness', structure: 'Structure', integrity: 'Integrity' };
   const RANK = { error: 0, warning: 1, info: 2 };
-  const KEY_HINTS = new Set(['id', 'code', 'key', 'email', 'uuid', 'guid', 'pk', 'account', 'acct', 'ssn']);
-  const looksLikeKey = n => { const l = n.toLowerCase(); return (l.match(/[a-z]+/g) || []).some(t => KEY_HINTS.has(t)) || l.replace(/ /g, '').endsWith('id'); };
+  const KEY_WORDS = new Set(['id', 'ids', 'key', 'code', 'uuid', 'guid', 'pk', 'ssn']);
+  const KEY_NAME = /\b(?:account|acct|record|rec|customer|client|employee|member|invoice|order|case|deal|contact|vendor) (?:no|num|number)$|^(?:account|acct)$/;
+  const NOT_ID = /(?:paid|valid|void|grid|bid|mid|raid|said|solid|liquid|hybrid|covid|kid|lid|rapid|android|aid|fluid)$/;
+  const looksLikeKey = n => { const w = nameWords(n); return w.split(' ').some(t => KEY_WORDS.has(t)) || KEY_NAME.test(w) || (w.endsWith('id') && !NOT_ID.test(w)); };
+  const NAME_PART = "(?:(?![a-z])\\p{L}\\p{L}*(?:['\u2019-]\\p{L}+)*\\.?|(?:de|la|le|van|von|der|den|di|da|del|dos|bin|al|el|y|ten|ter)(?![\\p{L}\\p{N}_]))";
+  const PERSON = new RegExp(`^${NAME_PART}(?:,?\\s+${NAME_PART}){1,4}$`, 'u'), COMPANY = /(?<![\p{L}\p{N}_])(?:llc|inc|corp|co|ltd|llp|plc|gmbh|company|group)(?![\p{L}\p{N}_])/iu;
+  const isPerson = v => PERSON.test(v.toUpperCase() === v || v.toLowerCase() === v ? v.replace(/\p{L}+/gu, cap) : v) && !COMPANY.test(v);
+  const PERSON_COLUMN = /\b(?:first|last|middle|given|family) ?names?\b|\b(?:fname|lname|surname|forename)\b/;
   const pct = x => `${Math.round(x * 100)}%`;
   const strayWs = v => v !== strip(v) || v.includes('  ');
   const show = v => '"' + v.replace(HIDDEN_G, c => `[U+${zfill(c.charCodeAt(0).toString(16).toUpperCase(), 4)}]`) + '"';
 
-  function profile(t) {
-    const issues = [], stats = {};
+  function profile(whole) {
+    const issues = [], stats = {}, extra = extraRows(whole.cols, whole.rows), gone = new Set(extra.filter(r => r.sure).map(r => r.i));
+    // Repeated headers and totals are reported, then left out, so they do not count as blanks or duplicates.
+    const t = gone.size ? { ...whole, rows: whole.rows.filter((_, i) => !gone.has(i)), nums: whole.nums.filter((_, i) => !gone.has(i)) } : whole;
     for (const d of DIMS) stats[d] = [0, 0];
     const add = (dimension, severity, code, title, detail, o = {}) => issues.push(Object.assign({ dimension, severity, code, title, detail, column: null, count: 0, samples: [], fix: null, safe: false }, o));
+    for (const sure of [true, false]) {
+      const f = extra.filter(r => r.sure === sure); if (!f.length) continue;
+      const samples = f.slice(0, 6).map(r => `Row ${whole.nums[r.i]}: ${[...whole.rows[r.i].filter(Boolean).join(' | ')].slice(0, 60).join('')}`);
+      if (sure) add('structure', 'error', 'extra_rows', `${f.length} row(s) are not records`, `Found ${describeRows(f)}. Counted as records, they would load as junk.`, { count: f.length, samples, fix: { type: 'remove_extra_rows', columns: 'all' }, safe: true });
+      else add('structure', 'warning', 'lone_values', `${f.length} row(s) may not be records`, 'They hold one value, or say Total. They may be headings, notes, or records that are missing the rest.', { count: f.length, samples, fix: { type: 'remove_extra_rows', columns: 'all', lone: true } });
+    }
     const n = t.rows.length;
     const raw = t.cols.map((_, j) => t.rows.map(r => r[j]).filter(v => !isMissing(v)));
     const columns = t.cols.map((name, j) => {
@@ -349,7 +485,7 @@ const SC = (() => {
     stats.completeness = [columns.reduce((s, c) => s + c.missing, 0), n * t.cols.length];
     for (const c of columns) {
       if (!c.missing || !c.total || !c.present) continue;
-      const key = looksLikeKey(c.name);
+      const key = looksLikeKey(c.name) || c.type === 'email';
       add('completeness', key ? 'error' : 'warning', 'missing', `${c.missing} missing value(s) in '${c.name}'`, `${pct(c.missing / c.total)} of this column is blank.` + (key ? ' It looks like a required identifier.' : ''), { column: c.name, count: c.missing });
     }
     let held = 0; const heldSamples = [];
@@ -364,12 +500,18 @@ const SC = (() => {
       add('validity', 'error', 'excel_errors', `${errs.length} cell(s) hold an Excel error, not a value`, 'A formula failed in the original file. Ask for the real values, or make them blank.', { count: errs.length, samples: [...new Set(errs)].slice(0, 6), fix: { type: 'blank_excel_errors', columns: 'all' } });
     }
 
+    let ownKey = null;
     columns.forEach((c, j) => {
       const s = c.stripped, r = raw[j], one = (o = {}) => Object.assign({ column: c.name }, o);
       // validity
       if (['integer', 'decimal', 'date', 'email', 'phone', 'boolean'].includes(c.type)) {
         stats.validity[1] += s.length;
-        const bad = c.inf.violations;
+        const amounts = c.type === 'integer' || c.type === 'decimal', bad = amounts ? c.inf.violations.filter(v => !isThousands(v)) : c.inf.violations;
+        if (amounts) {
+          const short = s.filter(isThousands), named = s.map(currencyOf), kinds = [...new Set(named.filter(Boolean))].sort();
+          if (short.length) { stats.conformity[0] += short.length; add('conformity', 'warning', 'short_amounts', `${short.length} amount(s) in '${c.name}' are written short`, '48k means 48000. A number field refuses it as written.', one({ count: short.length, samples: short.slice(0, 6), ...(kinds.length > 1 ? {} : { fix: { type: 'normalize_numbers', columns: [c.name] }, safe: true }) })); }
+          if (kinds.length > 1) add('consistency', 'error', 'mixed_currency', `'${c.name}' mixes ${kinds.length} currencies`, `Found ${kinds.join(', ')}. Taking the signs out would make them look the same, so this column is left as it is.`, one({ count: named.filter(Boolean).length, samples: s.filter((_, i) => named[i]).slice(0, 6) }));
+        }
         if (bad.length) {
           stats.validity[0] += bad.length;
           add('validity', c.confidence >= 0.8 ? 'error' : 'warning', 'wrong_type', `${bad.length} value(s) in '${c.name}' are not a valid ${c.type}`, `The column reads as ${c.type} (${pct(c.confidence)} of values), but these do not fit.`, one({ count: bad.length, samples: bad.slice(0, 6) }));
@@ -387,7 +529,7 @@ const SC = (() => {
       // consistency
       if (s.length && !['integer', 'decimal', 'date'].includes(c.type)) {
         if ((c.type === 'categorical' || c.type === 'text') && !looksLikeKey(c.name)) {
-          const groups = groupSimilar(s, c.type === 'categorical');
+          const groups = groupSimilar(s, c.type === 'categorical' && !PERSON_COLUMN.test(nameWords(c.name)));
           if (groups.length) {
             const counts = count(s), map = {}; let rows = 0;
             for (const g of groups) for (const v of g.values) if (v !== g.canonical) { map[v] = g.canonical; rows += counts.get(v); }
@@ -430,7 +572,7 @@ const SC = (() => {
       // full names
       const w = nameWords(c.name);
       if (/\b(fullname|name)\b/.test(w) && !/\b(first|last|middle|company|account|product|user|file)\b/.test(w) && !t.cols.some(o => /\b(last ?name|surname|lname)\b/.test(nameWords(o)))) {
-        const people = s.filter(v => /^\p{L}[^\d_@]*[\s,]+[^\d_@]+$/u.test(v));
+        const people = s.filter(isPerson);
         if (people.length >= Math.max(2, s.length * 0.8) && c.distinct / c.present >= 0.5) {
           const pre = ['name', 'full name', 'fullname'].includes(w) ? '' : c.name + ' ';
           add('structure', 'info', 'full_names', `'${c.name}' holds first and last names together`, 'Most target systems store them in separate fields.', one({ count: people.length, samples: people.slice(0, 6), fix: { type: 'split_column', columns: [c.name], mode: 'full_name', into: ['first_name', 'middle_name', 'last_name', 'suffix'].map(p => pre + p) } }));
@@ -439,9 +581,10 @@ const SC = (() => {
       // key uniqueness
       const mail = c.type === 'email';
       if (s.length && (looksLikeKey(c.name) || mail)) {
-        const k = mail ? s.map(cf) : s, counts = count(k), dup = k.length - counts.size;
-        stats.uniqueness[0] += dup; stats.uniqueness[1] += k.length;
-        if (dup) add('uniqueness', 'error', 'duplicate_key', mail ? `${dup} row(s) reuse an address already in '${c.name}'` : `'${c.name}' looks like an identifier but has ${dup} duplicate value(s)`, 'A key must be unique before it can load. Check that these are the same record before merging.', one({ count: dup, samples: [...counts].filter(x => x[1] > 1).map(x => x[0]).slice(0, 6), fix: { type: 'dedupe_rows', columns: 'all', keys: [c.name], keep: 'most_complete', merge: true } }));
+        // A column that repeats a lot is a link to another list, such as a company ID on every deal.
+        const k = mail ? s.map(cf) : s, counts = count(k), dup = k.length - counts.size, isKey = counts.size >= (nameWords(c.name) === 'id' ? 0 : mail ? 0.85 : ownKey ? 0.97 : j === 0 ? 0.5 : 0.9) * k.length;
+        if (isKey) { if (!mail) ownKey = ownKey || c.name; stats.uniqueness[0] += dup; stats.uniqueness[1] += k.length; }
+        if (dup && isKey) add('uniqueness', 'error', 'duplicate_key', mail ? `${dup} row(s) reuse an address already in '${c.name}'` : `'${c.name}' looks like an identifier but has ${dup} duplicate value(s)`, 'A key must be unique before it can load. Check that these are the same record before merging.', one({ count: dup, samples: [...counts].filter(x => x[1] > 1).map(x => x[0]).slice(0, 6), fix: { type: 'dedupe_rows', columns: 'all', keys: [c.name], keep: 'most_complete', merge: true } }));
       }
     });
 
@@ -457,12 +600,19 @@ const SC = (() => {
     for (const c of empty) add('structure', 'warning', 'empty_column', `Column '${c}' is completely empty`, 'Drop it, or confirm it is expected to arrive empty.', { column: c, count: n, fix: { type: 'drop_empty_columns', columns: 'all' }, safe: true });
     if (unnamed.length) add('structure', 'info', 'no_header', `${unnamed.length} column(s) have no header`, 'Unlabeled columns are hard to map to a target field.', { count: unnamed.length, samples: unnamed.slice(0, 6) });
 
+    const hued = t.nums.filter(n => t.colors && t.colors.has(n));
+    if (hued.length && !t.cols.some((_, j) => t.rows.every((r, i) => r[j] === (t.colors.get(t.nums[i]) || '')))) {
+      const g = new Map(); for (const n of hued) g.set(t.colors.get(n), [...(g.get(t.colors.get(n)) || []), n]);
+      add('structure', 'warning', 'row_colors', `${hued.length} row(s) are colored and no column says why`, 'A load file has no colors, so that meaning would be lost. Ask what it stands for, or keep the color in a column.', { count: hued.length, samples: [...g].slice(0, 6).map(([c, r]) => `${c}: row ${r.slice(0, 8).join(', ')}${r.length > 8 ? ' ...' : ''}`), fix: { type: 'add_row_colors', columns: 'all', into: 'row_color' } });
+    }
+    if (gone.size) { stats.structure[0] += gone.size; stats.structure[1] += gone.size; }
+
     const scores = {}; for (const d of DIMS) scores[d] = stats[d][1] <= 0 ? 100 : Math.round(1000 * (1 - Math.min(1, stats[d][0] / stats[d][1]))) / 10;
     const score = Math.round(10 * DIMS.reduce((x, d) => x + scores[d], 0) / DIMS.length) / 10;
     const grade = score >= 95 ? 'A' : score >= 85 ? 'B' : score >= 70 ? 'C' : score >= 50 ? 'D' : 'F';
     for (const c of columns) { delete c.stripped; delete c.inf; }
     issues.sort((a, b) => RANK[a.severity] - RANK[b.severity] || b.count - a.count);
-    return { rows: n, cols: t.cols.length, columns, issues, scores, score, grade, errors: issues.filter(i => i.severity === 'error').length, warnings: issues.filter(i => i.severity === 'warning').length };
+    return { rows: whole.rows.length, cols: t.cols.length, columns, issues, scores, score, grade, errors: issues.filter(i => i.severity === 'error').length, warnings: issues.filter(i => i.severity === 'warning').length };
   }
 
   // ---- recipes ---------------------------------------------------------------
@@ -473,7 +623,8 @@ const SC = (() => {
     return s;
   }
   function defaultSteps(report) {
-    const found = new Set(report.issues.map(i => i.code)), names = f => report.columns.filter(f).map(c => c.name), steps = [];
+    const found = new Set(report.issues.map(i => i.code)), names = f => report.columns.filter(f).map(c => c.name), steps = [], mixed = new Set(report.issues.filter(i => i.code === 'mixed_currency').map(i => i.column));
+    if (found.has('extra_rows')) steps.push({ type: 'remove_extra_rows', columns: 'all' });
     if (found.has('broken_encoding')) steps.push({ type: 'fix_encoding', columns: 'all' });
     if (found.has('hidden_characters')) steps.push({ type: 'remove_hidden_characters', columns: 'all' });
     steps.push({ type: 'trim_whitespace', columns: 'all' });
@@ -481,7 +632,7 @@ const SC = (() => {
       const cols = report.columns.filter(c => c.type === 'date' && (c.order === 'unknown' ? 'month_first' : c.order) === order);
       if (cols.length) steps.push(Object.assign(dateStep(cols[0]), { columns: cols.map(c => c.name) }));
     }
-    const nums = names(c => ['integer', 'decimal'].includes(c.type) && !isPhoneName(c.name));
+    const nums = names(c => ['integer', 'decimal'].includes(c.type) && !isPhoneName(c.name) && !mixed.has(c.name));
     if (nums.length) steps.push({ type: 'normalize_numbers', columns: nums });
     const mail = names(c => c.type === 'email');
     if (mail.length) steps.push({ type: 'normalize_case', columns: mail, mode: 'lower' });
@@ -568,7 +719,35 @@ const SC = (() => {
   const dropCols = (t, js) => { for (const j of [...js].sort((a, b) => b - a)) { t.cols.splice(j, 1); for (const r of t.rows) r.splice(j, 1); } };
   const choose = (step, key, value, allowed) => { if (!allowed.includes(value)) throw new Error(`${step}: unknown ${key} '${value}'.`); return value; };
 
+  const caseStyle = v => v.toUpperCase() === v.toLowerCase() ? '' : v === v.toUpperCase() ? 'upper' : v === v.toLowerCase() ? 'lower' : 'mixed';
+  /* Each value votes once for how the column is written, so NEGOTIATION typed often cannot outvote names like "Closed Won". */
+  function caseMap(counts) {
+    const groups = new Map(), votes = { mixed: new Map(), upper: new Map(), lower: new Map() }, best = new Map();
+    for (const [v, n] of counts) { const k = cf(v), g = groups.get(k); if (g) g.push([v, n]); else groups.set(k, [[v, n]]); }
+    for (const g of groups.values()) { const total = g.reduce((s, x) => s + x[1], 0); for (const [v, n] of g) { const m = votes[caseStyle(v)]; if (m) m.set(total, (m.get(total) || 0) + n); } }
+    const share = {}; let house = 'mixed'; for (const s of Object.keys(votes)) { share[s] = [...votes[s].keys()].sort((a, b) => a - b).reduce((x, k) => x + votes[s].get(k) / k, 0); if (share[s] > share[house]) house = s; }
+    if (house === 'lower' && share.lower <= share.mixed + share.upper) house = share.mixed >= share.upper ? 'mixed' : 'upper';
+    for (const [k, g] of groups) {
+      let pool = g.filter(x => caseStyle(x[0]) === house);
+      if (house === 'mixed' && (g[0][0].match(/\p{L}/gu) || []).length <= 3 && !isBoolean(g[0][0])) pool = g.filter(x => caseStyle(x[0]) !== 'lower');
+      if (!pool.length) pool = g;
+      best.set(k, [...pool].sort(by(x => -x[1], x => x[0]))[0][0]);
+    }
+    return best;
+  }
+
   const STEPS = {
+    remove_extra_rows(t, cols, p, log) {
+      const extra = extraRows(t.cols, t.rows).filter(r => r.sure || p.lone); if (!extra.length) return;
+      const removed = extra.map(r => ({ row: t.nums[r.i], kept: null, reason: r.kind, i: r.i, values: [...t.rows[r.i]], cols: [...t.cols] })), gone = new Set(extra.map(r => r.i));
+      t.rows = t.rows.filter((_, i) => !gone.has(i)); t.nums = t.nums.filter((_, i) => !gone.has(i));
+      log({ column: null, changed: extra.length, samples: [], removed, detail: `Removed ${extra.length} row(s) that are not records: ${describeRows(extra)}.` });
+    },
+    add_row_colors(t, cols, p, log) {
+      const vals = t.nums.map(n => t.colors && t.colors.get(n) || ''), set = vals.filter(Boolean); if (!set.length) return;
+      const name = freeName(t, String(p.into || 'row_color')); insertCol(t, t.cols.length, name, vals);
+      log({ column: name, changed: set.length, detail: `Wrote each colored row's color into ${name}.`, samples: set.slice(0, 5).map(v => ['', v]) });
+    },
     trim_whitespace: simple(() => collapse, 'Trimmed and collapsed whitespace.'),
     remove_hidden_characters: simple(() => stripHidden, 'Removed zero-width and control characters.'),
     fix_encoding: simple(() => repairEncoding, 'Repaired accents and quotes broken by a wrong file encoding.'),
@@ -576,18 +755,17 @@ const SC = (() => {
     blank_placeholders: simple(p => { const x = new Set((p.values || []).map(v => cf(strip(String(v))))); return v => isPlaceholder(v) || x.has(cf(strip(v))) ? '' : v; }, 'Turned placeholder text such as N/A into real blanks.'),
     pad_zeros: simple(p => v => isDigits(v) ? zfill(v, +(p.width ?? 5)) : v, p => `Restored leading zeros to ${p.width ?? 5} digits.`),
     normalize_state: simple(p => { const s = choose('normalize_state', 'format', p.format || 'code', ['code', 'name']); return v => formatState(v, s) || v; }, p => `Standardized US states to the ${p.format || 'code'}.`),
-    normalize_numbers: simple(() => v => isNumber(v) ? cleanNumber(v) : v, 'Stripped currency symbols and thousands separators.'),
+    normalize_numbers: simple(() => v => isThousands(v) ? expandThousands(v) : isNumber(v) ? cleanNumber(v) : v, 'Plain numbers: no currency signs or commas, and 48k as 48000.'),
     normalize_case(t, cols, p, log) {
       const mode = choose('normalize_case', 'mode', p.mode || 'consistent', ['consistent', 'upper', 'lower', 'title']);
       for (const j of cols) {
         let f = { upper: v => v.toUpperCase(), lower: v => v.toLowerCase(), title: titleCase }[mode];
         if (!f) {
-          const best = new Map();
-          for (const [v, c] of count(t.rows.map(r => r[j]).filter(Boolean))) { const k = cf(v), b = best.get(k); if (!b || c > b[1] || (c === b[1] && v < b[0])) best.set(k, [v, c]); }
-          f = v => best.get(cf(v))[0];
+          const best = caseMap(count(t.rows.map(r => r[j]).filter(Boolean)));
+          f = v => best.get(cf(v));
         }
         const rec = []; mapCol(t, j, f, rec);
-        if (rec.length) log({ column: t.cols[j], detail: mode === 'consistent' ? 'Standardized spelling/casing to the most common form.' : `Set case to ${mode}.`, ...rec[0] });
+        if (rec.length) log({ column: t.cols[j], detail: mode === 'consistent' ? 'Matched capital letters to the style the column uses.' : `Set case to ${mode}.`, ...rec[0] });
       }
     },
     normalize_dates(t, cols, p, log) {
@@ -735,7 +913,8 @@ const SC = (() => {
     if (lo !== null || hi !== null) { const x = cleanNumber(v); if (x !== '' && !isNaN(+x)) { if (lo !== null && +x < lo) out.push(`${f.name} is below the minimum of ${lo}: ${v}`); if (hi !== null && +x > hi) out.push(`${f.name} is over the maximum of ${hi}: ${v}`); } }
     return out;
   }
-  function prepare(t, schema) {
+  /* lists: field name -> Set of allowed values, for fields that must be in another file. */
+  function prepare(t, schema, lists = {}) {
     const F = schema.fields.map(f => schema.key && f.name === schema.key ? { ...f, required: true, unique: true } : f), empty = [];
     const cols = F.map(f => {
       const j = t.cols.indexOf(f.source ?? f.name), d = f.default === undefined || f.default === null ? '' : String(f.default), m = f.map || {}, own = k => Object.prototype.hasOwnProperty.call(m, k);
@@ -747,7 +926,8 @@ const SC = (() => {
     t.rows.forEach((_, i) => {
       const found = [], bad = new Set();
       F.forEach((f, k) => {
-        const v = cols[k][i], here = valueProblems(v, f);
+        const v = cols[k][i], here = valueProblems(v, f), list = Object.prototype.hasOwnProperty.call(lists, f.name) ? lists[f.name] : null;
+        if (list && v && !isExcelError(v) && !list.has(v)) here.push(`${f.name} is not in ${f.lookup.file}: ${v}`);
         if (where[k] && v && where[k].get(v).length > 1) here.push(`${f.name} is used more than once: ${v} (rows ${where[k].get(v).slice(0, 5).join(', ')})`);
         if (here.length) bad.add(k);
         for (const h of here) { found.push(h); const kind = h.split(':')[0]; reasons.set(kind, (reasons.get(kind) || 0) + 1); }
@@ -775,6 +955,6 @@ const SC = (() => {
   const unguard = v => /^'+[=@+\t\r-]/.test(v) ? v.slice(1) : v;
   const toCsv = (head, rows, review = false) => (review ? '\ufeff' : '') + [head, ...rows].map(r => r.length === 1 && String(r[0]) === '' ? '""' : r.map(v => csvCell(review ? guard(String(v)) : String(v))).join(',')).join('\n') + '\n';
 
-  return { VERSION, load, profile, defaultSteps, clean, STEPS, TYPES, DIMS, DIM_LABEL, suggestMapping, prepare, nearDuplicates, groupSimilar, count, toCsv, unguard, pyRegex, isExcelError, strip, LoadError,
+  return { VERSION, load, profile, defaultSteps, clean, STEPS, TYPES, DIMS, DIM_LABEL, suggestMapping, prepare, extraRows, isThousands, currencyOf, colorName, nearDuplicates, groupSimilar, count, toCsv, unguard, pyRegex, isExcelError, strip, LoadError,
     _t: { cleanNumber, readDate, strftime, dateOrder, repairEncoding, fingerprint, titleCase, splitName, splitCity, formatPhone, formatState, ratio, infer, isAmbiguousDate } };
 })();
