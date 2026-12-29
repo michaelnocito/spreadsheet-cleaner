@@ -1,5 +1,20 @@
 # Changes
 
+## 0.5.1 (2026-12-28)
+
+**Fixed**
+- Failed Excel formulas (`#N/A`, `#REF!`) loaded as blanks without a word. They are now
+  reported, kept out of the load-ready file, and can be cleared with `blank_excel_errors`.
+- The browser app rounded whole numbers longer than about 15 digits in Excel files.
+- A header with only a few names filled in could be skipped as a title, along with the first record.
+- Value matching that ignores capitals could blank a value that was already a new code.
+- Fractions of a second and a UTC "Z" were dropped when dates were standardized.
+- Values made by a join or a split were missing from the change log.
+- Client text starting with `=`, `+`, `-`, or `@` could run as a formula in review files and `.xlsx` output.
+- Patterns such as `\w+` refused accented letters in the browser app and accepted them in Python.
+- Some workbooks with the 1904 date setting read four years early in the browser app.
+- `prepare` checks the schema and recipe before it reads the file, and `init-schema --template` suggests `prepare`.
+
 ## 0.5.0 (2026-12-28)
 
 **New**

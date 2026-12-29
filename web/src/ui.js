@@ -39,6 +39,7 @@ const STEP = {
   pad_zeros: ['Put back leading zeros', 'ZIP codes and IDs that lost their 0s', s => `${s.width}-digit codes in ${list(s.columns)}`],
   fill_down: ['Fill down', 'Blank cells take the value above', s => `Fill down ${list(s.columns)}`],
   fill_missing: ['Fill blanks', 'With one value you choose', s => `Fill blanks in ${list(s.columns)} with "${s.value}"`],
+  blank_excel_errors: ['Clear Excel errors', 'Turn failed formulas such as #REF! into blanks', s => `Clear Excel errors in ${list(s.columns)}`],
   blank_placeholders: ['Clear N/A and dashes', 'Turn text that means "nothing" into real blanks', s => `Clear placeholder text in ${list(s.columns)}`],
   drop_columns: ['Remove columns', 'Take out what the new system does not need', s => `Remove ${list(s.columns)}`],
   trim_whitespace: ['Trim spaces', 'Extra spaces at the ends and in the middle', s => `Trim spaces in ${list(s.columns)}`],
@@ -47,7 +48,7 @@ const STEP = {
   drop_empty_columns: ['Remove empty columns', '', () => 'Remove empty columns'],
 };
 const MENU = ['split_column', 'merge_columns', 'map_values', 'dedupe_rows', 'find_replace', 'normalize_dates', 'normalize_phone', 'normalize_state', 'normalize_case', 'normalize_numbers', 'pad_zeros', 'fill_down', 'fill_missing', 'blank_placeholders', 'drop_columns'];
-const FIX_LABEL = { placeholder: 'Make them blank', whitespace: 'Trim spaces', casing: 'Match capitals', duplicate_key: 'Merge them', duplicate_rows: 'Remove copies', empty_column: 'Remove it', similar_values: 'Review and match', hidden_characters: 'Remove them', broken_encoding: 'Repair', lost_zeros: 'Put zeros back', phone_formats: 'Use one format', full_names: 'Split names', date_formats: 'Use one format', ambiguous_dates: 'Set the order' };
+const FIX_LABEL = { placeholder: 'Make them blank', excel_errors: 'Make them blank', whitespace: 'Trim spaces', casing: 'Match capitals', duplicate_key: 'Merge them', duplicate_rows: 'Remove copies', empty_column: 'Remove it', similar_values: 'Review and match', hidden_characters: 'Remove them', broken_encoding: 'Repair', lost_zeros: 'Put zeros back', phone_formats: 'Use one format', full_names: 'Split names', date_formats: 'Use one format', ambiguous_dates: 'Set the order' };
 const TYPE = { text: 'Text', integer: 'Whole number', decimal: 'Number', date: 'Date', email: 'Email', phone: 'Phone', boolean: 'Yes or no', categorical: 'Set of values', empty: 'Empty' };
 
 // ---- running -------------------------------------------------------------------
@@ -150,7 +151,7 @@ function fixTab() {
 function issueCard(i) {
   const btn = (act, label, cls = '') => `<button type="button" class="btn ${cls}" data-act="${act}" data-i="${i.i}">${label}</button>`;
   const main = i.code === 'ambiguous_dates' && i.fix ? btn('monthfirst', 'Month first') + btn('fix', 'Day first') : i.fix ? btn(['similar_values', 'duplicate_key', 'full_names'].includes(i.code) ? 'edit' : 'fix', FIX_LABEL[i.code] || 'Fix', 'go') : '';
-  return `<article class="card"><span class="tag ${i.severity === 'error' ? 'bad' : i.severity === 'info' ? 'plain' : ''}">${i.severity === 'error' ? 'Would break the load' : i.severity === 'info' ? 'Good to know' : 'Check'}</span><h3>${esc(plainly(i.title))}</h3><p>${esc(i.detail)}</p>${i.samples.length ? `<p class="ex">${i.samples.slice(0, 4).map(esc).join('<br>')}</p>` : ''}<div class="row">${main}${i.column || i.code === 'placeholder' ? btn('show', 'Show rows') : ''}${btn('skip', 'Skip', 'quiet')}</div></article>`;
+  return `<article class="card"><span class="tag ${i.severity === 'error' ? 'bad' : i.severity === 'info' ? 'plain' : ''}">${i.severity === 'error' ? 'Would break the load' : i.severity === 'info' ? 'Good to know' : 'Check'}</span><h3>${esc(plainly(i.title))}</h3><p>${esc(i.detail)}</p>${i.samples.length ? `<p class="ex">${i.samples.slice(0, 4).map(esc).join('<br>')}</p>` : ''}<div class="row">${main}${i.column || ['placeholder', 'excel_errors'].includes(i.code) ? btn('show', 'Show rows') : ''}${btn('skip', 'Skip', 'quiet')}</div></article>`;
 }
 
 function matchTab() {
@@ -330,7 +331,7 @@ const CH = {
   header: e => openFile(null, S.file.name, { sheet: S.file.sheet || undefined, headerRow: Math.max(1, +e.value || 1), keep: true }),
   tname: e => { S.target.target = e.value.trim() || 'New system'; },
   source: e => { const f = S.target.fields[+e.dataset.k]; f.source = e.value; f.auto = false; return run(); },
-  rule: e => { const f = S.target.fields[+e.dataset.k], k = e.dataset.r, v = e.type === 'checkbox' ? e.checked : e.value; f[k] = k === 'allowed' ? v.split(',').map(x => x.trim()).filter(Boolean) : v; if (k === 'pattern' && v) { try { new RegExp(`^(?:${v})$`); } catch (x) { f[k] = ''; S.error = 'That pattern is not valid. Check the brackets.'; return draw(); } } return run(); },
+  rule: e => { const f = S.target.fields[+e.dataset.k], k = e.dataset.r, v = e.type === 'checkbox' ? e.checked : e.value; f[k] = k === 'allowed' ? v.split(',').map(x => x.trim()).filter(Boolean) : v; if (k === 'pattern' && v) { try { SC.pyRegex(`^(?:${v})$`); } catch (x) { f[k] = ''; S.error = 'That pattern is not valid. Check the brackets.'; return draw(); } } return run(); },
   mapval: e => { const f = S.target.fields[+e.dataset.k]; f.map = { ...f.map }; if (e.value) f.map[e.dataset.v] = e.value; else delete f.map[e.dataset.v]; return run(); },
 };
 document.addEventListener('click', e => {

@@ -12,10 +12,11 @@ const Core = (() => {
     const T = SC._t, j = issue.column ? t.cols.indexOf(issue.column) : -1, vals = j < 0 ? [] : t.rows.map(r => r[j]);
     const where = f => t.rows.map((r, i) => i).filter(i => vals[i] !== '' && f(vals[i], i));
     const repeated = keys => { const c = SC.count(keys.filter(Boolean)); return keys.map((k, i) => i).filter(i => keys[i] && c.get(keys[i]) > 1); };
-    const type = () => T.infer(vals.map(SC.strip).filter(Boolean));
+    const type = () => T.infer(vals.map(SC.strip).filter(v => v && !SC.isExcelError(v)));
     switch (issue.code) {
       case 'missing': return t.rows.map((_, i) => i).filter(i => vals[i] === '');
       case 'placeholder': { const s = new Set(['na', 'n/a', 'null', 'none', 'nil', '-', '--', '?', '.']); return t.rows.map((r, i) => i).filter(i => t.rows[i].some(v => s.has(SC.strip(v).toLowerCase()))); }
+      case 'excel_errors': return t.rows.map((_, i) => i).filter(i => t.rows[i].some(SC.isExcelError));
       case 'wrong_type': { const bad = new Set(type().violations); return where(v => bad.has(SC.strip(v))); }
       case 'casing': { const g = SC.count([...new Set(vals.map(SC.strip))].map(v => v.toLowerCase())); return where(v => g.get(SC.strip(v).toLowerCase()) > 1); }
       case 'similar_values': { const all = new Set([...Object.keys(issue.fix.map), ...Object.values(issue.fix.map)]); return where(v => all.has(SC.strip(v))); }
@@ -52,7 +53,7 @@ const Core = (() => {
       const t = await SC.load(new Uint8Array(data), name), low = t.cols.map(c => c.toLowerCase());
       if (t.cols.length < 2) throw new SC.LoadError('A value list needs two columns: from and to.');
       const a = Math.max(0, low.indexOf('from')), b = low.includes('to') ? low.indexOf('to') : 1;
-      return t.rows.filter(r => r[a] && r[b]).map(r => [r[a], r[b]]);
+      return t.rows.filter(r => r[a] && r[b]).map(r => [SC.unguard(r[a]), SC.unguard(r[b])]);
     },
     run({ steps, target: tg }) {
       done = SC.clean(raw, steps); target = tg; prep = null;

@@ -13,7 +13,7 @@ from dataclasses import dataclass, field as dc_field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from spreadsheet_cleaner.core import types
+from spreadsheet_cleaner.core import text, types
 from spreadsheet_cleaner.core.io import LoadedTable, load
 from spreadsheet_cleaner.core.models import (
     VALIDATION_ORDER,
@@ -127,6 +127,8 @@ def value_problems(value: str, spec: FieldSpec, lookup: set[str] | None = None) 
     v = value.strip()
     if v == "":
         return [f"{spec.name} is required but blank"] if spec.required else []
+    if text.is_excel_error(v):
+        return [f"{spec.name} holds an Excel error: {v}"]
     out: list[str] = []
     if not _TYPE_TESTS[spec.type](v):
         out.append(f"{spec.name} is not a valid {spec.type}: {v}")

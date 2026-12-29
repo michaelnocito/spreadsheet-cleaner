@@ -60,7 +60,8 @@ architecture and ROADMAP.md for the plan.
 ## Brand
 
 - Screens (`ui/ui.html`, `web/src`, `docs/`) use the soft modern look: Figtree,
-  Aqua by default, flat surfaces, pill buttons, no people art, no emoji.
+  Aqua by default, flat surfaces, pill buttons, no people art, no emoji
+  characters. Object pictures come from Fluent Emoji 3D (see `docs/assets/art/`).
 - The Python app's HTML reports still use **Zinc & Sky** (a.k.a. "teal and zinc"): deep-cyan accent `#0E7490`
   (light) / electric sky `#38BDF8` (dark), zinc neutrals. Canonical tokens:
   `analyst-prep-kit/assets/grain/zinc-sky.css`. Theme-aware, with no CDN.

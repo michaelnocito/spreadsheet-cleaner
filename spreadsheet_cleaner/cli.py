@@ -307,9 +307,12 @@ def init_schema(
     for m in matches:
         typer.echo(f"    {m.field:<24} <- {m.source or '(nothing matched)':<24} {m.reason}")
     typer.secho(f"  wrote {out}", fg=typer.colors.CYAN)
+    # Only prepare applies a recipe, so a schema built on its columns goes there.
+    then = "prepare" if template else "validate"
+    extra = f" --recipe {recipe.name}" if recipe and template else ""
     typer.echo(
         "  Edit it to match the TARGET system's contract, then run: "
-        f"spreadsheet-cleaner validate {file.name} --schema {out.name}"
+        f"spreadsheet-cleaner {then} {file.name} --schema {out.name}{extra}"
     )
 
 
@@ -334,11 +337,11 @@ def prepare(
                     fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2)
     try:
-        table = _load(file, sheet=sheet)
         target = load_schema(schema)
+        the_recipe = load_recipe(recipe) if recipe and not no_clean else None
+        table = _load(file, sheet=sheet)
         removed = 0
         if not no_clean:
-            the_recipe = load_recipe(recipe) if recipe else None
             result = _clean_table(table, recipe=the_recipe)
             removed = len(result.changelog.removed_rows)
             total = table.rows

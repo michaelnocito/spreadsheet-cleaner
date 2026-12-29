@@ -46,6 +46,7 @@ _DATE_SHAPES: list[tuple[re.Pattern[str], str, str]] = [
     ]
 ]
 
+_TAIL_RE = re.compile(r":\d{2}(?:\.(\d+))?(Z)?$")
 _NUMERIC_DATE_RE = re.compile(r"(\d{1,2})([/-])(\d{1,2})\2(?:\d{4}|\d{2})(?:\s+\d{1,2}:\d{2})?")
 _SCI_RE = re.compile(r"-?\d(?:\.\d+)?[eE]\+\d{1,3}")
 _COMMA_DECIMAL_RE = re.compile(r"-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{1,2}")
@@ -80,6 +81,22 @@ def is_integer(value: str) -> bool:
 
 def is_decimal(value: str) -> bool:
     return bool(_DECIMAL_RE.fullmatch(_clean_number(value)))
+
+
+def is_number(value: str) -> bool:
+    return is_decimal(value) or is_integer(value)
+
+
+def time_tail(value: str) -> str:
+    """What a date's clock carries past whole seconds: ".789", "Z", or both.
+
+    Kept as written, because a datetime holds six digits and some databases
+    export seven. All-zero fractions say nothing and are dropped.
+    """
+    m = _TAIL_RE.search(value.strip())
+    if not m:
+        return ""
+    return ("." + m.group(1) if (m.group(1) or "").strip("0") else "") + (m.group(2) or "")
 
 
 def is_boolean(value: str) -> bool:

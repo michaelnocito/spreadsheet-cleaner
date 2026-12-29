@@ -52,7 +52,7 @@ const XLSXLite = (() => {
     const list = [...book.matchAll(/<(?:\w+:)?sheet\s[^>]*>/g)].map(m => ({ name: attr(m[0], 'name'), id: attr(m[0], '(?:\\w+:)?id') })).filter(s => /worksheets\//.test(target[s.id] || ''));
     const sheets = list.map(s => s.name), pick = wanted ? list.find(s => s.name === wanted) : list[0];
     if (!pick) throw new SC.LoadError(`Sheet '${wanted || ''}' not found. Available sheets: ${sheets.join(', ')}.`);
-    const d1904 = /date1904\s*=\s*"(1|true)"/.test(book);
+    const d1904 = /^(1|true)$/.test(attr((/<(?:\w+:)?workbookPr\s[^>]*>/.exec(book) || [''])[0], 'date1904') || '');
     const shared = []; const ss = await get('xl/sharedStrings.xml'); if (ss) for (const m of ss.matchAll(/<(?:\w+:)?si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?si>)/g)) shared.push(texts(m[1] || ''));
     const st = await get('xl/styles.xml') || '', codes = {}; for (const m of st.matchAll(/<(?:\w+:)?numFmt\s[^>]*>/g)) codes[attr(m[0], 'numFmtId')] = attr(m[0], 'formatCode');
     const xfs = ((/<(?:\w+:)?cellXfs[\s\S]*?<\/(?:\w+:)?cellXfs>/.exec(st) || [''])[0].match(/<(?:\w+:)?xf[\s/>][^>]*/g) || []).map(x => { const id = +(attr(x, 'numFmtId') || 0), code = codes[id]; return { date: isDateFormat(id, code), pad: code && /^0{2,}$/.test(code) ? code.length : 0 }; });
@@ -66,8 +66,8 @@ const XLSXLite = (() => {
         const a = c[1] || '', ref = attr(a, 'r'), j = ref ? colIndex(ref) : row.length, type = attr(a, 't') || 'n', inner = c[2] || '';
         while (row.length < j) row.push('');
         const v = /<(?:\w+:)?v(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?v>/.exec(inner), raw = v ? unesc(v[1]) : ''; let out = '';
-        if (type === 's') out = shared[+raw] ?? ''; else if (type === 'inlineStr') out = texts(inner); else if (type === 'str' || type === 'd') out = raw; else if (type === 'b') out = raw === '' ? '' : raw === '1' ? 'True' : 'False'; else if (type === 'e') out = '';
-        else if (raw !== '') { const n = +raw, f = xfs[+(attr(a, 's') || 0)] || {}; out = isNaN(n) ? raw : f.date ? serial(n, d1904) : f.pad && n >= 0 && Number.isInteger(n) ? numberText(n).padStart(f.pad, '0') : numberText(n); }
+        if (type === 's') out = shared[+raw] ?? ''; else if (type === 'inlineStr') out = texts(inner); else if (type === 'str' || type === 'd') out = raw; else if (type === 'b') out = raw === '' ? '' : raw === '1' ? 'True' : 'False'; else if (type === 'e') out = raw;
+        else if (raw !== '') { const n = +raw, f = xfs[+(attr(a, 's') || 0)] || {}; out = isNaN(n) ? raw : !f.date && !f.pad && /^-?\d+$/.test(raw) ? BigInt(raw).toString() : f.date ? serial(n, d1904) : f.pad && n >= 0 && Number.isInteger(n) ? (/^\d+$/.test(raw) ? BigInt(raw).toString() : numberText(n)).padStart(f.pad, '0') : numberText(n); }
         row[j] = out;
       }
       rows.push(row);

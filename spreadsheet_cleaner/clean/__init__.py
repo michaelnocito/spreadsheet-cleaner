@@ -16,6 +16,7 @@ from spreadsheet_cleaner.clean.changelog import CellChange, ChangeLog
 from spreadsheet_cleaner.clean.recipe import Recipe, default_recipe, load_recipe, save_recipe
 from spreadsheet_cleaner.clean.steps import STEP_REGISTRY, resolve_columns
 from spreadsheet_cleaner.core.io import LoadedTable, load
+from spreadsheet_cleaner.core.text import guard_formula
 
 
 @dataclass
@@ -33,13 +34,15 @@ class CleanResult:
 
 
 def _cell_changes(before: pd.DataFrame, after: pd.DataFrame, step: str) -> list[CellChange]:
-    """Every cell that differs, matched by original row and column name."""
+    """Every cell that differs, matched by original row and column name.
+
+    A column the step made, by a split or a join, lists each value it was given.
+    """
     kept = [i for i in after.index if i in before.index]
     out: list[CellChange] = []
     for col in after.columns:
-        if col not in before.columns:
-            continue
-        old, new = before.loc[kept, col], after.loc[kept, col]
+        old = before.loc[kept, col] if col in before.columns else [""] * len(kept)
+        new = after.loc[kept, col]
         for row, a, b in zip(kept, old, new):
             if a != b:
                 out.append(CellChange(int(row), col, a, b, step))
@@ -90,8 +93,9 @@ def write_frame(
 ) -> Path:
     """Write a table to CSV or Excel. Refuses to overwrite the source file.
 
-    ``for_excel`` adds a byte-order mark to a CSV so Excel shows accents. Files
-    meant for a loader leave it out, since some read it as part of the first name.
+    ``for_excel`` marks a CSV that a person opens to review: a byte-order mark so
+    Excel shows accents, and a leading apostrophe on any client text Excel would
+    run as a formula. Files meant for a loader get neither, so values stay exact.
     """
     out_path = Path(out_path)
     if source and out_path.resolve() == Path(source).resolve():
@@ -101,9 +105,18 @@ def write_frame(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     suffix = out_path.suffix.lower()
     if suffix == ".csv":
+        if for_excel:
+            each = frame.map if hasattr(frame, "map") else frame.applymap  # pandas 2.0
+            frame = each(lambda v: guard_formula(v) if isinstance(v, str) else v)
         frame.to_csv(out_path, index=False, encoding="utf-8-sig" if for_excel else "utf-8")
     elif suffix in (".xlsx", ".xlsm"):
-        frame.to_excel(out_path, index=False, engine="openpyxl")
+        with pd.ExcelWriter(out_path, engine="openpyxl") as writer:
+            frame.to_excel(writer, index=False)
+            for sheet in writer.sheets.values():
+                for row in sheet.iter_rows():
+                    for cell in row:
+                        if cell.data_type in ("f", "e"):  # client text, never a live formula
+                            cell.data_type = "s"
     else:
         raise ValueError(f"Unsupported output type '{suffix}'. Use .csv or .xlsx.")
     return out_path

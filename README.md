@@ -184,10 +184,16 @@ spreadsheet-cleaner clean next_delivery.xlsx --recipe recipe.yml
 | `find_replace` | Text or a pattern, in one column or all |
 | `fill_down`, `fill_missing` | Blanks from the row above, or with one value |
 | `blank_placeholders` | N/A, null, and dashes to real blanks |
+| `blank_excel_errors` | Failed formulas such as `#REF!` to blanks |
 | `trim_whitespace`, `remove_hidden_characters`, `fix_encoding` | Spaces, zero-width characters, and text like `JosÃ©` |
 | `drop_columns`, `drop_empty_columns` | Columns the target does not need |
 
 A step that is not sure leaves the value alone and counts it.
+
+Row numbers are the ones Excel shows when it opens the file, so a cell with line
+breaks counts as one row. In the files meant for people (rows to fix, change log,
+value list), text that Excel would run as a formula starts with an apostrophe.
+The load-ready file is always exact.
 
 Use `--dry-run` to preview the changes without writing anything. From Python:
 

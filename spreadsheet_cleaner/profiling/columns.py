@@ -6,7 +6,7 @@ from collections import Counter
 
 import pandas as pd
 
-from spreadsheet_cleaner.core import types
+from spreadsheet_cleaner.core import text, types
 from spreadsheet_cleaner.core.io import is_missing
 from spreadsheet_cleaner.core.models import ColumnProfile
 
@@ -39,7 +39,7 @@ def profile_column(name: str, series: pd.Series) -> ColumnProfile:
     counts = Counter(present)
     distinct = len(counts)
 
-    inference = types.infer(present)
+    inference = types.infer([v for v in present if not text.is_excel_error(v)])
 
     if inference.inferred_type in ("integer", "decimal"):
         min_value, max_value = _numeric_extremes(present)

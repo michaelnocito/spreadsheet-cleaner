@@ -32,6 +32,34 @@ def _cp1252_bytes() -> dict[str, int]:
 _CP1252 = _cp1252_bytes()
 
 
+# What Excel shows when a formula fails. Never real data.
+EXCEL_ERRORS = ("#N/A", "#DIV/0!", "#REF!", "#VALUE!", "#NAME?", "#NULL!", "#NUM!", "#SPILL!", "#CALC!")
+
+# Safe after a sign: a plain number, dashes, or a phone with a space after its country
+# code. "+1-856-555-0105" is not: a spreadsheet does the subtraction.
+_SAFE_SIGNED = r"[+-](?:[0-9.,:$%()]*|-*|[0-9]{1,3}\s+\(?[0-9][0-9\s().-]*)$"
+_FORMULA_RE = re.compile(rf"'*[=@\t\r]|'+[+-]|(?!{_SAFE_SIGNED})[+-]")
+_GUARDED_RE = re.compile(r"'+[=@+\t\r-]")
+
+
+def is_excel_error(value: str) -> bool:
+    return value.strip().upper() in EXCEL_ERRORS
+
+
+def guard_formula(value: str) -> str:
+    """Stop a spreadsheet from running a client's cell as a formula.
+
+    Only for files a person opens to review. Plain numbers and phone numbers
+    such as -75.00 and +1 856 555 0105 are left as they are. A value that already
+    starts that way gets one more apostrophe, so unguard_formula gives it back.
+    """
+    return "'" + value if _FORMULA_RE.match(value) else value
+
+
+def unguard_formula(value: str) -> str:
+    return value[1:] if _GUARDED_RE.match(value) else value
+
+
 def has_hidden(value: str) -> bool:
     return bool(_HIDDEN_RE.search(value))
 
