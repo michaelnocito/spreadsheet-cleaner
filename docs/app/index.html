@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!--
+Spreadsheet Cleaner, browser version, v0.5.0
+Built from web/src by web/build.py in github.com/michaelnocito/spreadsheet-cleaner. Edit there, then rebuild.
+Copyright (c) 2026 Michael Nocito. MIT License.
+
+App brief
+- Job: get a messy client spreadsheet ready to load into a new system.
+- Core action: open a file and see its problems. One tap, or drop the file.
+- Always in view: the data (beside the tools on a PC, one tap away on a phone).
+- Three places: Fix, Match, Download. Every fix can be undone.
+- In the way: accounts, uploads, tutorials. There are none.
+
+Site standards on: look, screens, accessibility, words. Off: lessons, sign-in, sync, references.
+Skipped: Analytics, because this page promises that nothing leaves the device.
+Skipped: saving work in the browser, because the files can hold private records. The setup file does that job.
+
+Changelog
+- 0.5.0 (2026-12-28): first browser version.
+
+Type: Figtree, SIL Open Font License 1.1 (web/src/fonts/LICENSE_figtree.txt).
+Art: Fluent Emoji by Microsoft.
+
+MIT License
+
+Copyright (c) Microsoft Corporation.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Spreadsheet Cleaner</title>
+<meta name="claude:search" content="Spreadsheet Cleaner gets a messy CSV or Excel file ready for a data migration. Open a file, fix the problems it finds, match columns to the new system, and download a load-ready file, a list of rows to fix, and a sign-off report. Soft modern look with a data table. Also called a data cleaning or CSV import prep tool.">
+<meta name="description" content="Get a messy CSV or Excel file ready for a data migration in your browser: find problems, fix them, match columns to the new system, and download a load-ready file. Nothing is uploaded.">
+<link rel="canonical" href="https://michaelnocito.github.io/spreadsheet-cleaner/app/">
+<meta property="og:title" content="Spreadsheet Cleaner">
+<meta property="og:description" content="Get a messy spreadsheet ready to load. It runs in your browser and nothing is uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://michaelnocito.github.io/spreadsheet-cleaner/app/">
+<style>@font-face{font-family:Figtree;src:url(data:font/woff2;base64,d09GMgABAAAAAEwQABQAAAAAlzAAAEugAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoI0G6g+HIY4P0hWQVKFYAZgP1NUQVSBHCcqAIR8L2oRCAr4CN5KC4QQADDfaAE2AiQDiBwEIAWHAAcgDAcbDIcljHHVhnrDGWv10mrbjUQIGweBZ+xTRkWwcQhG4E7N/v/zcSJDCR0Em6r+XDYVZHRSUvpKsK9WUmYwO2XXbsHx6Vv0KileuQRhy4GE2JKpVS0I6pPyqBdbVFqwlm0Xo/E0mbAxdsalD9UurpYwRXzQdL/MbC99P/fSH5vRk095X3qLRvr5zfThaERGn0iYoH/54KlJNZ7u2u3FM8CdHJF40SDS6f/s3Uk69YI4VSSBhBCiyyCajE0xuPXnh92fQ1rngLgn/ZMf2+lOtdO64zSHOM2OU3HFreCCQ+kawum6wd5WpFOveprUUkslVV3rTJQpouN5XAa84bohOuTFHV6c57/26/HXPn3vzAMKIFgiR4zzwqwRFKpUVBTblE/UR+j5Z1v1MadqK3ouM9S56L2ImN3bebNVE2UWJpgoYCCKCCJHdb1f6O6BFpF4Tr5ugqZmA50/TwRiPGjB+Xk37VEVR+U4s9hHCzR8QvxsH2TS6aZarZZQ13gvO9hcRLT++aUrgFBzH82N1e1SgFBVu1hIkBqh0KgTR8xm9z8IAD9c+5xJNgfzdq8AaIkVgdpkIf8AsMj7bUnVVQGwqqs7V1dFrkTDA6epxHEcx88ni//A3rK15A1IuA5V211cpn+oGNormqfS0lSuStW+01hvEVDkOq7z0jLulo5wqL+Eu/wK+Zdi/QezCy1mhxCX6YQgyiCpACZ7QVI6kLLOAJxABSs4JV52CGEU7FrRaZWpzAshPKlLIfz8eDwvhsf/ezxPLZ29zUuzoVQhT8abnV11+cKkKITDMmisb4pBVXv+VM3/l5NL91N5iBnUkSnQQQUvBTuWaa2+LNXnSYxkmxBKXaw6ClZ9uPy5Ey1P0nfnICGEEIwwwqiqMcI1IT+2u+Yx5gpH/txGPjkReDwQkVdqg4Wok95l7EsMuHN0BUHTGP9X2Ap4F8WAECEkNAgdHcLAjuD4EUFRRK5cRL4yRIUEokoNos48xALLEKusRvzPLYjb3Ia4w72ILl2IPn1oAwbRRoyijQcgoQkNgiAAFiHQZ8CgEaMIYC0aEAK4ATo0gEJQkjKxDLYPuMflAwi8+/U3LzjhUFQESxNkluotMizHV4WaSAuM5bieH/TTG002u8PpsiJRaCy+CJHJlWqd3u9QILSCwzHArpczSMLWB1iw5ZmWoyXjFQxciyoxDGgDdJGvUVuucdMYPheTgpnrolwNY6KR0h2vCAzj9+NTmh4dhuDp4Yw3ww5i3LTPqYyNiXYJadR69TLUH6O3DqOtr46xpk4gmNYwJitl9yw7OixBhk4ya4b4xMJLnBtUGCOk+1s3PYXk720f0E9BX8cR/79taHe1FW02rYNU3KIdA41rqiaEKmo0xbvrKMp+r29rN9tFzdvriWpB2S21pGbTOrQXV7TcwCzAVHBEkL+nO6fSSfdj2XvyYXZkazblnjQBXYb4/NRgw8uSn1Ds0YVBr0sOo22pP0jyCyB3ZmSyJL0v8YyWY/VAACAv/kd1mOB9T+aB4qgluWuXj2u3oGl9oXYvdkPrQHrHNqJjOxO63AZGTk/YyoMy0V6FB9RXR92RerweVmsm+kDpcdcZpJ0ooNtMHt/o+suT2iPO+mNxmRsuDVFUl3Us1riAnHWLZWX9f1SVvUJxemU9V9PzDGgXG2f2RCzt4+GZaq6tyWd7yVrwE2NydxmgUikyX2lk3z2PWIHsybSJDfKQiTnWTpDl+ffYA2pteqsZOhmtP2CoFc+42AHpiGATEYzcApVZXs+tVuWuGXk1cScgVHmEC56O/21NK8UpRkwNK9FUwFSkfSkUApE47d62JwBcPD8cMlva/UL6ma1XgkwwYS5rotPtafG5IXD0fjuzFK5QcJLyLf7msdRo08K3grPS2yAhyu5BQEU2+loTtExIs1YlII+i02wSbB2jrWnhN7M3PJ6+0GFhJpgOjCbuvhxVIbRAoaBvrW73C5+jVr5TE26HnJCVqQC8mCGYpGjvICJAREXNwi1DUL4icXVmm2ux/2T53YEVVKu+mgBQA4gBMgA2gAE5zPpVNdyQObkOnCdroiEuSMT1EoECdzGtFBaZmxUqgFigyIopL9qB9mRnnF5P9cHK/i90JnZ0eJExZdJL71YGGcwLxpsm3yZBTGh8dkke48YkGSfXwrLXdUELLz0JJ8p63v3n4OOLB5wQD+fIO0+h4akg1VNkB0GSka+uk49Yplwq+QqYFKlk2fe4x5QsBczNTDffChnAaC1wq7sOJGQkAXYBeTNFJ5M6U3LkorIB1T4BUfLQQ3/QAXXCIrqSKWFyc01vp8MK3OEutA8kxkcS4zOJsVdidEiMfbhKP/tF+sOfSYqyKkEgUEBhaqeFRf0I9DG0MpUPgUhtksgigTChE4ER2J/XDKJRBSA4v2Pu6Ny30/en90zXTG2TS+PhsW24rX1aH9auSVJQwoexa98M5vqmnTLqJ98igggtnRR2TgFBmY5Z3lUSymll5E4yWbUatebC6uHJvALEYnO4PL57kftNralraPrhl38IUW9b14WwNSfTslSLVm3adejUtb3hFky2vEOiMVgcgUgiU6g0OoM5ZO7nH8zKJS+lABCLzeHy4hsECUMiFMMSJanmjij0L3PAZjMQ/yyMXkIk2PTVn2DuTphxC0aXO0SiMVgcgUgiU6g0OoMprwCx2BwuT9Ad3gxXw+5NH+vTDkg0BosjEElkCpVGZzDHmR7DysolL6UAEIvN4fLiGwQJQyIUwxIl6aEMrKmAmrrGptmzvei2hxfCHRKNweIIRBKZQqXRGUx5BYjF5nB5gnEZjIOKmrrGfg9x/UCP3/ZFiTtAojFYHIFIIlOoNDqDOc6AeiMrlzwpQCx2HODy4hsECUMiFMMSJWmr3572tKc9K9JM/wRsPAMriH7qqhWQF72uh792lOMLRWJYoiTVbA3eVBybVjsaINEYLI5AJJEpVBqdMTMrbvpQfwe55KUUAGKxOVxefIMgYUiEYliiJB2XQRZU1NQ1Ds2+9BhkBlMMNt863O19XrdnO6ipa3wFFmewJNO/JnuS4wtFYliiJNU8gS1uYKcrmrpEmXx3zkoPnDjsVbUrUP8sg57KoqauUXnYpt3w3YAsdESiMVgcgUgiU6g0OoNZMueDrFzJny8oQCw2h8uLbxAkDIlQDEuUpC/ZzU4VZbVyaTeF8NHGJnpgANhBLOPz7d32/90dINEYLI5AJJEpVBqdwXx4C/IfpYcUEGKxOVyeoFXqjQo1dY3PwEYzsIOeHng05k7/rdDTQ+B75/0wXaw2/1zlu2o9evRYgcHiCEQSmUKl0RlMeQWIxeZweVCuDJ42nwAsRAYTVC2ECYP/EqQ4+fZrtNBsAYSIllNAjrkW2U9qPmABYCFgOWAVYC3gJkAT4GbALYC7AUQdgKgHWBRd1R1JMywniJKsqJpumPkCsmzH9YIisMsCAAAAAAAAAAAAAAAAAADogjDuBoqKuEAOfAghghgwJFCCFJqbSiBQ/qcewAoCIMCOwBqCEYouSRDPZOqWHx7ebRS/cSs6j/ggLn04in1VJeGoF7t/OIb9UHq8IVQfnIq7fzj1ha71JUX75tt16NSta3jYbSWt47ubohWmTdBziV1MoHZpjIuQXJ4iG7xrsf0AhUX40O3V9dViCuaNoScoN9fSGIRbA6Py1HenKmgCUy6CWBAJDNCdaVIycs4ksCGEOn9mR9rTkkTyE9DtsG996AX3srNNFuFu6EWJHSRs6MLOAIVY51GQoHhthACKlwSN0CBCaabQS495hshgG1cjbfUyI6XyXrJ0PPYXZ9PRJWV2VF/3echLkmKb6+cQRhIhYW5HuElWsyjDMFVAlKVxjIbxrG4i5jcQEurIFB6Tn6BkibDrCwMX5gnzegu8M4FYXB+z0KAzRq9RrpXnDFCd/YtT6s3KJniEkylQu5pG6cQNEYneVVNZmIH1oelklAf2YahFkiUiqsxmWQK0KPHRVDwQrVAFtxwS5RRQPi6mxZRnYEMjp1wAL9vBPYSh4H3hhYL8SqV8eeVnmyBPWomBahPzW7JDakNQoGhk0IEnmoU3c2UF7JQcXHKly5AqJJuK5uaCb2QdjRR6ZmopnKRSYmql+jTpImV5ZXRqlJlhmvUy2XlwFai4UT2S5XQKDCavi7ncYCqbbJ02mAStUDv7Q6Yysai+Yn8j5/PQSLCpJ1Ipao7z7huUSlMsQcF1UoO65nobTRfRvAPNdhyxKWWAgxJlzrNS//0XMC8atw9e/cmrd0GLLdp9bq+/dDruXCrNBRBoF/rN5oKRGEFmc4U+plzhq4IIVJ8tupsgjDJqjU5vMP7FLG8UzuEUpdDoTBabwxNKIBiRqzR6zGjGLVaPPxAMNcUSyfQPwLss3b2DM2Z/RunesxZTmmQQAPVkzQZUrw3kfBEtdyxqvtvVgPwfNG8afE2+4yb0x10B0L84DngSAPLX2g3g0IibEYYdWzbgRt1xxYrbCIAfD1dFDEiq2Dq1nSvUm2/FkATUpYHuTKHyGOTT5OlkifSG3Vao2cVr6d02bFz9xq3tBtNPxQhRssXYb2SAV/LhvW7i1QQ5YH3k7eBTNsebLWxWHSgfTJeBrBJTKz788nEYJnKZCjxglySUlWnVUYfraCM0Q7PcxpyFs3NOzssVchXcodsGx+O36+8KnPpkEkCOE1boBW8nK1NNEug2ZiPOxNmCF0Sf7Egj/G4n58L4QS1fK605ILBCZv8BADjx6okVJ7aciKMS5F1JJBF+PWwDBJALmOqwG0BeND4H5NFs8tG60wf+8LmTbvjbn76z12fOecdX3vaFd72n2yWXfeQvhJiEjIKWjp6BVQq7VByngAxBIZnC/cB7KvSD3fa57ltJIOsOQuKwtepMUW9Wcp75HcLkcit79zhKa91Kb49/ue72vWM6XLPLh7qcdsIZx3Uad8g9DrjqcBgcdcUb3gzQ4x+fRIDX3es3r3rFaz4mQKGJMIRYUhpKKmoWRiZmcg5eLm4+HhekicoSka1AujVKxExQqlhcmUo1/c1lzzTVNNNN9E7dlOpx0kyCr7nTu7p7BpupjA6XP88e3eDyTwZgTUL0Y+4VB32QWTvQbQJk+e4R21z+sUgtaS+1ym01cHWOK63MsLu82najcZLWTmgz9R+kKRnlKy8yQCnWIMtYXb9JA7Te6h33LXCSsJcCV4ywwHDS+DA2YrIZZk2uZ9AkoGE3tEYcFpMK9FIzGIOIEzArSRYsqr00UgYY54JltZDvLDybnOfR6ASCUVuUUfeeOwrh3EWk1gqfVUP5MKbxfgylljRi3SFTBQWlq6PGQ6Wug/EqIlC9BjOjRH5jokRVzGYOBC2lu7IhpEnkx4Cn0GfGomcWYEGWAXNLe9LV82dURdiY8gWbnqQhV6PdCjee3Iu+l5q1Eo8a8mxMzdvH+4lut63c1k6Fy8ffcri7kXBRWSMgy7l1hovX7vT0q+rh6kY5hZqPMHFBT/NiBCT1PupiFMwq9WjG//5XsPS393kjU2piFG5IXAk+Yx+4Q6/7BgjtmhDuIpdI7d5hs54wtEw4s8dTqMQPDNWfArrRKS6MvZb/pJzieNkQUUgFFOVX/bAWGJTJDziDaXfuY995Ts7s41lKwo9yY0F/q/2/QjG+5chClVfgNzgTOqf+uNZj0Bswqpp/Cf1Nl8VzRCl5IRhO8lKzi0swHpXHNig7lSMM0h67q0gjEB0qmMErpy7h+LguoUqmi4oQCxTQidGxbHE9vOShOtxIXEN5DR24HS2t1BYToTho9RyIaclNXUKnWbgrEEiTyvTVLzrL2YnKozG8TnEYIzR6J+AzIJ4sSustkihFlIwijvW6falTNuJYljcZLp7pU3mPtmA0OkNTRvm1HmWjXzS+XqvAASRrCel2m9OW8WrjiZ+TqLbYsu5KMMITSIAjYPciHX8CCESFS4260NnNHahDbf3LGpSkrsQ+58xzmlGeajpdtgJ3hzyBOiKyBQ8mJGh7R5mPWvJ1UOLuYQPlCGtcG86QPrdAX/MKfG9ej+qB4kqM7ogQFuLQS9MBC7nrEWs6ZH+HotvUNc5TMZ48E+b7oR7PFm88YsJ9E03HMIdGX4mIQsHx1/7irOykER6O/Y03S24S2M+2XGzvhPPcStDC0FV6EszbM/Ud1gAgsbi2xxLhxocW+vI9JN5YTjinEJtKwh+f4lGif02Bglbmpd4C59RBVo0vKwt3T66ekSM4gwIjlKsT9L6aGKwbX5llVB1/8l1vT3jM+TYK5PNzouzp8hDa0WLza72GqpZDOuYcYybM2vzkVEItJqE79Zz9hICTuAbdTFq1lLVVftrZ5G/Jrkh5KTfufKJ3l0/xupvkKjJ4N5z6IsIx3QqkM7yBZWgCDHq3zmzeXJwP5T87HoxaRAyygu1M+9CuLcmPTd6xVU0nFwt9GqK05MrTn78FpXv7ewK3hxxRS0TezQwW6UPBzXzUGmzIFTzskVi6wyUlbZrQMU3ZY+Za4/w5qnNn3iFx+fXFJDDgs6OrTP/B01b0HKefl/l2VbOqYlMCIhq/9meoNm4ewsDohQ9x3qcpD1oVZRD2M5lDbocCCTVBizKJo7qoEEL/OGFYWKMwviscyTVcbCJdfuDxPIrZJ4U3u2GKdvxJq/JNLazGCb6WIudil8NPmNSkYxYSa/0tkaHaL9JRctYxE5vgbSF8e1ECRyTdxU0ODWWnczZEiA2LOfmOLnYxsbXpBaDym7MVqRjDtl1T+lmkf6+Oqm3stHbDtu+eFMfdp3k2CNN1ORsAf2j0wLcu1JtUaY9dTMw0vr/3zexVaae5m9l8kDp/5/nNYUWAE1nPB9X6PK3A91fWCi7TCfMzyWJMX795xcjoNdbViyHxCJc7swYU03cJ82MR0YZa/DXEm7ZwcXMrRrRjO4n0ql1k2cKz32FUrAoWZ+fje+wZofrlJpCWTht5+76X4c456/lzvhoXpcfQYUc3MjyKPV7cnOaRaLvlYokRKs7rO0F0Mn5OVDm9bSEvsxktoqMKtUNATaFtC/ma9L+ogam8XpctV1GlH/FHixWIlf0hX6bXU6PSST6hl+YjxCtr/PzJi1Bq8p1qa2iQ97Cz+EgjHYNvF9c8ocSnEL/X2i/U67X45ADrLHl7kzT4zB+2J8qrLf10uEegZ+vvdSVYPC/faBoeEiRDEzkRTxMzk55KcjY/LmgW84Dv55e7P0NspGK+DrT9trcSJBWlzAqjkoBLBaw+wSj2eCqhxL1lNsQceoFJSyOeF4l7h2fYWZ/KN3fKI6MT8260QIsJsIlU9rl/w8UrnnZn+pL5D1pXjms7DtHeIOVu8bhpUW1Sz771uorY31wjx/VlQqWVqEBprWNQ4+hfskO8hQtGG09ukvX0ItLUeFkh2zqizY91O5ceuUlV4y/jzZMrtn1N6BZZnpWmskPYNF7NLVV/Tq58y6f1WRw4owR589wsFMlIahl2BtFKC30kBrSMRTXKD6joachijK3pLh5BhddQpXLZI4PAzalK+nSBLurZ7lf4J5Lu0uV6gw25Tp8WstV+1gBL5rElu/b6KDceGekkvxJPJSq2iYLs9NQ2ZzmipmKBLzPpCAmjbC3YNYauBYGEzgQno31fG3doKPdokxwZur9Hm2PwPZrbcjPxnGmKNG+IF7ciQqYNpZ+Em5uwkdqpoRGamAAtTU5D1eyfQc3FdNHlgEQfKl55z49g3orwjRv+SPclbDeeh3LOQo+0Uadqy3ziA3fsNlCkmpsgnOVKX3iKntdB8tdsLM0JR8nAbg0JU7yQKpwrpjVNCHuCxY5pHqllzMe2fjhbEj9RGKFQaPSyYpYLMpOIdDW2OM+oztu2ISJO+NlR9iRs35t5wk9PM7gbJxHxGcsUv7js9L552jdz0vWLBIMGakoWvE0/5GzgX7kUPLliRS3z+0UxNGAVk1aQ56uHDPc/MkRW4EbW/70X/xYL/sQTpN/5pc2RYrcM4trP1GEPIhO645H64+ETJWdhliZWJm2RE0msMEvp0VTbAuu4+261fQudVrHQb09mdjPCJ920LEDNZjRM4tlnWvVLgiH90tlWBz9MMxus6IaQq4cN0mMvx9YGXDumZYvT2mBsDbxWEmUZHNQWudzhhvunqGQtsKsQGfKRqtRR6bH1MhRYYZ9KqWedCHyErwAjhNZnIpGnW9oKbu5axS2NAeW+XJdR7Ktm+RdbLUtCAWC49pt6FGin8ZjsB1nAvmSlFaTHUMk+CRoTln2WFTZ2E43SzppUWEccJOYPXC6azSdOW5YmwMm6gm/gs3m19nuUN665UC6HYibxvMa76Fcw1a2W2CtAekzuNXtsHEQ+31rmQ7WFdBML3ciHAmb9Pwvt4AJz/5/tWGu46PGitcbrg1wJ+55pbXO1KZxKbY54nm5t9TyzMZyA7UNWnZOD+iUzCPxainFSF/9yTTh932Bo8SBgp0bt6dEp7ZlTDcPp2fZ277ObIqnoKo/9mf7+4rjCE4YtvZh6STqtWdKPWSht0y8LhfBKZtucdFV+79/UZCTSBKoSJAIQciJPf0KG+zFDyG/YDFJgDJ25Oe/R19w71kFyOLI62yAT+FgO3qJgbKbInHxjWNgLVoXCDhrHXvloZ9f5jq4/GppVomusP8ZF0ohC78ygxUeY2N6a+JRHltmD+2gomaphakIuw2agJMgCZX8/dPjMlBRmjGQwRBrVmAuw/HdtLK5e2DTY3KtPceS6dXt8STlm9hkUkFbSgRFbyrrblWJxoE0Mflj4GfIo8tlCEJtqGdBo+i3j6LhMEA4JEVnBjcqWl8ui7R/S5Dks+X1gjnfeHMAjj2oe6c+OWsoo+OTNUfRC8HQQPR68dHTz3ih22HHCAfJ+R78HLS9RXqRYGu582/OcFzjgYdLfT+MveTiC06wkIEBeMryAVC8/4sCXhEDSYTQnnYENE+1qu459XezXWtUlNK1fzGxzTYJy9Vmc4ePpKI24tGql8TMeBxWCRScf8ccqXTP4PB1Z738oJlJlEkOzAi9dbmjSGHSq2PsKYnR0BCW9rcuYxk6Nst9qVfS3azBDUiccsm/IbUo3OxGHtL2GdNtZ+4XYyqViWiqHbaXyDEBCgIOSFyeE4DF544szB9ZkNHC/1QIPRJ5VLLKL2FGFghV1zSKeWUTvuBxjEoEGQhuYnQyGDuWbslYXTyxxiTiR9/1yI26RROKWOPD3OvVgCqE5ZcBihftXrIFDksuN8jF4QuhySHKTZwo18pzYxhfZRazoznNkR+2Nb2BCYXyHqb+HsQ4sVDPjRXe/S7NWo9SlvKXijvJh27hThwaTSJwtCxyDC9LMSdodH1BzLsagmNyqNxuIo/dcW+kESowv3wptvQgee5WNF0o2OM/kolMaRU46J2iALoXEsCajhvtwHO7JoBo4JLzkl9/yo9M7IN6j0mWG5TJ6yCT05YWskEzODv9ygo/Ji5c52RAS4AgywF0qB26KV1PDMNibm3LAlAfyBzjQ7xKrCf2bHn3j4NfFoxPtNXtdW+E8S0IoF1r0OKC8sUaY9XPh859t566/wLUeyHX6jmR+NsYA/kA6wdBsZPBlXinD4JAhrmQX6KmRA3eDdydZhTU35aRa2Uu3LneypUIXUlqIBcUJVs4Nue7MfcvZ+2cqXSP7+Jh0YqjHmpq+fJ4an/m5316R5vFF8sby6UvjjZdDsaAJkwFT8+HP5jsXRfQXEX8gD7wQY4gglqNGaFSVgQcE2FlPHnHnmllMsYlJI0WtkzT5Rh1TH7JEmLqyyZdn/vahQPwcvSRv0gGpjmVqZLNRWz3AH4FFvghPLg/zhF6pgus57YN9ckToiDP1PBnP5FQjqAMzcAy5Orz2HbrMZlIq7bjsEZCEaDVqFUEoOCIf2QXtUtDeo0/KNg0flQIAOMARZDW3k7aGbsr1yl/m5ID3X7mvPHX45GFVywan9t+XrxhZOXJIbVu+Tb7YNMXy7Su2g7yz1IHrxuErC68Y9/18Kse08uVVL4Pkq4PlfRfOq7aPUuOv3FeePHjqoOpBeXlrJxCI4CUItIyPLFdC4KvVudtx74uq8vsvuvmv0NVqE/bM6ofFTzJZT4qbmX69oPjLKtJOyi/FCiM4u4Sto1IwDoeCcTNL6/HrUzct9QytjM2mTbjypEBJsA9FdE+3tkbciu1ptg2WR6zCJcEgYSqWB38/gU8yPQ4GDSk8/NFM+RiQIw1d7zF3DT2T0JdTmjRkNltbf2YVOvnCBHOUDWuTQklAKpTE527pO840UFsR8AiBi1e2kn7foxmk4UGfWghpM/W6PDgv2qOS1UOaenZ17UjhaWNGV8yQR7lip0CEWLDb+rBWiUQzQtB3RsNXv6a6t1m2+Qz/p38dUEeguorN3D23VgeZPEtTBLeEI2aarT64o7q9AxEU3f9GW9SgzUiRjEYjSzdLAZ1gikPSWMlsfZSyUt8U4yLCTN3s9t/wclJX97mHz/82t8Nk1jVvRmkvkuFpYT5OZ+B8PsNMOEYsDOYIToMGrPEFC5BxJLYACAjGLp7Shyj10b1fSFwSKeRNcVF1kiv1SiXS+mKvxlciKl8nzwg7s1alqmQ5Jc6GHxn0HxNPHNb7tZDCj+t1sBRQv0zgoXFzTLjH6zn3SERL49EIs8AUhLgSdLVgEzwLfkdZg5K+kaN+7UbnR/w738peP72KoxoD94h8i4SRQNWMOC7hC8ySJqtRRoLzKBcJYgZZkMtxXgP2dw1YUjrsgJ7dwpEW9jY3F2gZIKV5vbC0NG6Fbd8UVy9ubHg8+3db10WK2qKXkIIyM/TN9n++4n/xmRScJIq0rOezJ0qryPvrSufnkPI5UwW26jdpFN/3gVfY+dxYTXmqvlhzQ78HJVZTDtXXka7i5WzgWPHOWGHy0waBhw6tiM7TqZ8Fo8SK7pff8pWcLqN8TyZ/QC52Hp5d/NHn8Ic+ZcUnw7vsRdVSkwlWOq3gAhHWSKrCkKjIs+MlWu0v/CT2ewWQrGlC4s4rb9Ppr7JpMgf+K+l7MvkH0gMfB/A9kJVeHfh0dHqiFa7hD4LrRINLJYJcOgPFdJCov4MwEZVSW1dGo5XV1ZZQbzScrKo53dBwuqbqZBlqVvAFZhWKmlUCPq4A24i1nyyYxHq+QIqwKv/qW3TapxyqKzWihqpCkLDIs+Nq9WvkH0mkH8iPABL5Pxz4aBQ/BIhNLjxQOFTA6pXcMejvgN6thEWI2zf36vq91ju57NX1XPkb/bv2hTKLP85bf0udPHOSZQg5tCqvQyfA2dfWC7MaM5oQQiEZIgxGRNdn1t4o2lr0Ug/qZeFOPod2VOO0JyITBrJ/P1N54VBl5aHzxbzz6f4ukK+ILp+VXXSbPHHacPuZJ9n0HfDvgr0x5gjf3yEtA5GOUZHr/Ph4UBC8OZ76Bu+sAExx52tVmvxGFUi7dR9L0wDZJJgFg8kwZYkspVJ4De/j1Hv4KuYun5+5s7l9D/0QX8sccbuYO/A1bBT0pFAOal4jLJdbsZvX/oh+Z15lsfw+K24DBDIXibYnD/JN7lJ9zUfim4iJsL4Cx6qun+F/rXph90F5e3wkjXSoMGMhYnJTHKhdakPV8Kr04amJPXHk2nronZ3pPVOTIcyER0XqBpcPUqlFSxAj0YiAN1Nfk5aATZplo+9nBWsvYFgf9+fwZ/qJmGXkTg4doVD/3gm8ECMod6MNoF/nfqy8OIKc17L7tbNma/dns9p9s2Z1l9noNm3PLMW+rI0z6NZJiEtNF6Ni2Su7HG7TY3BLGwytLCq6FNTMKp9X2OitjiqCovWx9mHEHliLtLYj64NBZIM9btbKAvRYYe2lDV3l7mpd1P2oWt64UZdOaGWz7GIRy+n7OMidgoTYQpeY22g4TzULrwf5tcx1bEqGUuu8NrDqb77rk/zuJ0yoq5pJ12BUFhcnM7UcKl2rRVpNgvlfvU6DLDq5NELRYaQEgjY5161ygU8fQwKQIKFC+5ICEgQ5URclokSBc9PzOiJHADuIuOrJO24e1/EESt52NPIHzB0dFi1ijDoCAqzh5sr8z5wMJjdBJ38Z2GEpcLl4qqg//o/A0HBuFXFR30aS9EcK+X3WztsFDVeE1z/Ycuo1LYMvegr0xR7WAqebC7bn4QuhVBJaiONaqdSG4nJEMuVNJrMtT0vcAm4AQWqjXQIJ3y+U3vXcvLu2DtJblQrMBtVt/G7joruhAMRuPQSgLA2GrEtTPt8T1mGFgoV1ANKjUIJuNNITkJQeB2+wZhxX4lKInsDF6VXFJJKECpXEy1QhJY6qJIm3MclIyrIW0qv+3qrvEyvaxO1bkOK7xSXvlIuB44nlzytVz2qX3HnijuZZJepWtQ3DOni4DZy+SjqlIJGQE917DdkgxQ1JzdG62oM11Qdr646C1Lu/IL8gFT2HnIPhcEMCuWN5Y6WJ7RmHqWNBI4thZDIYmInBajEGE5stpvHQ6WZFFsMetz/KbeFzs1yOH+T8FtN5AzbNaPiYv31gu/rrxzWaQUAuMcQpu671/+GXo46AQsBzydCpP27D6HSU62lvalYG6J2rFnP8YgVqVoj4a79BpzQVpzNSHs8e42Xm9Mp6wQDBMSuin+Gs1MyInRdmGC1qx19SFCOR5FGryK20aGmTRUnWU6XYvw6dyRVir5ssOiw6NHx9+wIBUlX8asVBu8y+H+b7AjwY9nH5AfRrmdGEICZctn9cNj7CnupHAInKvTXPUDHuQB13roo8InfGpe6+s8twIg0aPx7VtWxQbrwGX/v3OvymgMFJ8Gzb3Xanc5orbZSs0zWYXfjirt2UhYm0lW6goxteA68ef342YGOr8uEFwrkq84gGvP51+qDjgeFr8FVYeE34z6Yt8BawgAE3w9LEdng7aPquzDr+wcxfp1S8mZA03GtsqHeI368rqHzLAQnfmQi29D2FaUewWdswzQ4M5BCciS7QM8fbHRTyUHoxZXRMfmACkTM+MbxF/gDpn0Zt90dXTGXr6BQTl0cxDpMdKEYel2LKvklXcLkKOs36eZ6txlgBJAeLI+hd/n358X+FlePwCvij349vpe+BXu7oHl5FerStKF//j/De2yLg/y29sScuAqjE5YFCxYK53qG54BPFforsP0zzZud4BufoZ8uTs84ES4VlAwOlBZWlsmWl2RveKGQqjUyhUYFRVkluE08qAFqoeOb2yvJp1PfajCkd1Py8rBFQ8f/zzfLPjk8hMLBbpbk61bZq8bCK5/9b8P10T1tzJ2svbl6xdMuSc88HAmoCCAAiGMLr8GYZe9w+7H3cAUx93GF8s9dGMD1ITkIYm49eK7LhcSrwFhUoguF7KHkSbSC5GVYbxJyaK4R1tTM7uujECJ3jjWgj2FyHLfiaYRxlGKvq/MIQhKKzEAaPgOCG5ri+290A7YZv0YgAFRobRpUbHJsN3Vs6unoaRA14tg046U9U3r6StYBPDP2ssIHk7dvZjIO7BZ6iHYuuBkmYDT1Y+sC2dNHID/uRdEBhVeQ41l4N9sJs6JYyDx5J10Yb7rgaPApD3x2L7hvQAwE9mAl3Fr+5WrZV6z5qq18PbQuoKbbC+O8pbAu/cXv9rMTn6ud5/QLwRb4UXx7Am+MP0uyIBSCyPTcMlwV7Lu/xWS5JhnoS2taNFduTZwsL3s6x+Rq8CtxGpHkP9jj27JYYOz+LJYTeGZrf6Vgt2yEd9B4VEmk4+zPU/Hl5qyqO3ePo2t2tsLecLYD5CrFR8c0/1ucBUtdOrK4537536FhZPzk5o7r6fnpiBwXK1wAA+lcAJEA93W5ZxSZxubjRaZlID9VrtU8jkH9YwyA2Scv7x3RXDaVYuCx7EPYSsfQyqqHesMZ76feRvopN4nIMZW7/iVaHQWzSPdAjacZg78XPajeK+8QO8cviLs2YUAYL0VGLOCqOwmhzAtAuG8IAUnUjkDVDAlHkL9i6pYfiHvlUV/wh10QyrOI+saPXl6jiDwqIWdglwyjuEzuwVZH0lekJA9aQv4rKLY1VQHmhyyXI6RymTqZ1BOGyuUDtAMUQpDGAfeVdfRhvzS5BQEd20AM5IDtlMpQgl4/cTENorssrnIBaSIVDIEAXguoBcRRsoveq3SvsBJm8a+o7wdyno3GEkUpBS+OG3J4SvO9F+g1SoE59tHblJiDzmJ+l/dlkAXlGsG+x00y63PBE7RaxOL+kVyyXnKhfROqO3FYdQB1qf32JuCq/cqakJmdK7QO+0iKpBnV0Mur+/2PYV9tLiAAICqidIwIAancAoOaVKV+pyaa5xTZf2+dMBESfjOSkJFWZlZY8kW15I+/nzxzLSNGUqdyVVxOrvv5Xj9Uz9XLtql/r70bT9lbU1rRH2jdtf+seFIxxcAyBIX+oGZYOdw4PDk8MPcPQSAQSgWa0jM5x93hqwgjlwrzJ7ZNvJj9ODk4OT05NiRxrqehG0Z2ih0RPiV4SfS/6XdQrMii7lOeVQ3WUPZW9kL2SvYd9hH2GfZVVs9+zv7O9rLWur94uXif+RqytP1OfdEWfLhNkpnASlLg4GZWTcpH9lh1lx9l/nMIqrMAJ3OGC3G9YEs4Nm8Kj4Vl4H36Cv+B/OAJnYAy+ww8Yh5/wC/7Cf4A81iwIgmC0fJP8bvn38gNyuIUNBysuVrysUCk+VHyp+Enxp2Kf4qDihGJQMahwtnS1jLcalPOU25RXK19X9ioPKQ2t51pH2pg2eZtBAbGGSCfyiTBRS7QTw8TZxJ3Eg8RzxMvEV4ifE/9QT8yflF+cT8kX5Mvz9fnO/CfzP8//v2cK9hR8VZhTWFNILRQU+gqXFV4p/L6otAgu0hQ5isJFbUWrikaKDhZdKLpX1PQ+Sv2G+kz9Cv0s/ep1bt3lhqIMjmEPQ8RQZ/AZmgxZQ6dhlW7SEX1WPwp4L28mYJkAsv/9fuOth/Nq77vlLAvMWm/Dp19LViVbC2gOWA6AKtlXOX6Fq+jEUvu20lZCwu2kQihy+QzILgq+LXhpcKZEjzytimWQGk0iv4koauwLuQyt/FqrznBGsDUO1vODAuDlzd70r58GTz+ikux9DBhRVRbcnbCQSvUkO4KeFLVWJF97TfuT2t1QU/P60Xbn0fxaMNJWz5JSvUZj0MsXlnoFZCON8qP1siJn2R9uB8TTruEiicEpwzQ73V7vzrfsheaMyRnnFq8co219ry/wOFWQyMbJ/wZNR3f+uNepDqDAOWN617QVpdskPVlAFG+mjIk9xCHTbu6EKe3O4UC3gLqmB3MOH48NO7GeDRtfAMn1shcQkFTpcfnLXzbrbUf5XKR0wrlc/7v6UDVAYCOkX/bj4M7vP4t9v3+QbxV6eUYWurtwZQZipKwTme5ditk+veGfaxxDbzOQbEEecseg7nyJAw444MBz/DCQ5sEQnzTt3YADDjXdoB/0Rjzq5aEd2EtcnQynfyaVKLIMknuFmjwtX29f2PDwNeZm2pvzvSoH1dpg7cZTmE4pnKzhYGXvo8f8ZGtiKZurI/aYvirtQ+kc+8snKSqLE6BTWgFZZx5lCmdeBz8FOaZ2+gky5vp8ywPjVLFH6tQ1B8ftfOsCkbk8fIdAjAT4uQn4+Y0Z0HrEDb+kr3UocytYwKj/lqHCNFKqxKbIOVWhITn0Z0IvJyq+n8loZpfxA09GallXqXKjejwSF7Lufgkk9VjkPZBGTfOjbCeop7ApipHdc1PEqa8XFnpoJVDQwm8sB7P4gOenxFOtM9rcUCNCuYoR5EKsawxuFynMAgdiuDd43z8HtMAj+o0zu5oXxJcnarCGh6SQv3fDtJ8YwHCEX9trfM3QpBVI4cm3ww9MPlZ+1F1Da1nA+tjyurUUzu2W9HzSTKjRgKQZtx15bUna29GTvNo/C/EOL5Jwr06RSBD3xleGQDEiEylWCpFCrwujKC3i+/mId6mdbG4OoFZNTCbJtOOfcdO6Qa0XCj5AqyFP+MEguau/HOzWlzdnaxNFLgoQL/6XaSb8BGeDuXJMhrkZewkWEPsbM3cRWRohyRDGDvfZv9lnm6evVPaIbtArKaGcNosZFDo/8kbSJlaKnjiDpXkMo0iWN7BCrdR45EPjklUniyv/WTnqmjK2mrzLLrEyRXDPEvbvP69bgGFtaA6fqsD+r9N0zcH2BRUOJXtNw8SsXRiRx3uVhFUH8tL37OePA70silTFMTx4t2BazFq6OD6ZDSh91WZNNij5RBjUtvq//30eodk9kfFXlgIpXHeftrKSDUyLFLeotEaa2vfkaNM5yxFUxoLvrcu8Qexk6HniovlEQZBMx3uGJEWJxVbS1O1TKa+/J01JIgcsux0ROXe366kocoWpBeEKRwtsyjiukZlc/iz50UrYtBLs4AYQ5AtyFo9EAk6VcvBr5wWZinUwcvZxprlHC9II3aiWr7Bj94UbxwcKpdKx/1lsXm6K6sjxzsPPwfzYGShcXV6KcDCaNLgmfCelCLLB8mmZtCKl3zFhtYfJDJPk5PXdzv5tLG880eANunyclq6aO5J6BSqEZakTyvIl5gl78ZgQUcQG4ygRhEXXqBDNaGLgVTRHZZWDAV4F6nAIb0+PzB+wIoJ1O09XyJXsUDgP1nqv2mPeHK3rsV6Z1U8nct+P/aOBJ9ia/l6ZySBtPyCHhVVo1Qu/uzgNKi28ZusGMtj7VXQI94ZO3lL49a6GN2etAIXXs38h3ToK8W6dEj1+Ltbbq/AMXjZ2Lh6Z1hzaUb4mDh6Pu7XL20AkWMkDK3gRQmRZIahiie9Gi1l34qHOTrDEgATont7CiXYXBiwBWwZpI7v/j1a7Ku7RBHTf0V3ywuatKslHt98WuAR0mB7PAYgDQwLeZXH/v9Q0kIrkTKScS/UFuhNJPmf1BTP8Z1MkHYyRSUqXZsY4LnC8tIhgNN5DYxyTOxHJJ1QVxSeyixWQlxfS9PoNzCtbXuvkMwnMORG3WOnQWVL1cYSoucasUgJedDiDU9D1e+mCqgQHQZCXlhpgmngt/3IO62MpJqEqkJudpGDiRAGbNHsxXOaaOCyvNA6COXjJoEf8ylb1rjh3TpNQMFhIE2jEzeJTjiUnYwmqJdMGQtfyNYUwCh6RbtX5nNfbFSjgOqQMinZqce5wBGFw4mShvWKzM0L63tjEWSJWc2vEpz4f8mQVrkyM8m6xELEbcfKg+T41Vet6VbkkoBYoItOkT+fR8Ry91S3G4+0l8PwmsUxErVErpMVFuKfkF6sTEww30fJpouxKBhOGOH36i3mJmFxIe91gmMvh4n67nsGxowTFGk2VkXjGuH+rQllMnvfYT1v/MyShYAUY4l0ybTr4Gss7ZUxk1BTX3K3SKCHc2bjcPGSP42pGTIGYGCja7++aCk/qVBEeqNVjntPUempuBWXUG/QYwRl+ktefNmat+oeLGvyeT271yMM50XA4miPT9stuNfJIhlVkibHFlZsaD5qmf/iZw80lUqWQE+VTIM370975LAnZq9Nxaa4h8VNvLfRqIJUWQNZrrnhP7/gE1f4wcM7sfSU+2C6fdPdqNZIUTbbBcz4aw3SORTH/yJndG6PfDk0EG2+YTm7sJ02Ul1Y/zQE6qDDwIuM5INQJmeJrzR8jQVOTvaSn7VL/oxz9PwIc0x2yeavPLF3PpDc+4vfte6F3QDd65O1RlK5LqZxHp5cIPM/SeeuPZX3Os9378UA+PzHT+Fg+Tgu/cCAVdo2d4Y2A+4aPvz043LuDE0RKRxXIaLxQFsDq1YZHw0cqel/qQLP0qSPH6yauHjZQcYKYSDgHGRv+YcPUZEnPYomjVGEJtnaqpdDqX0yOFDDllAKpbDKptFNUy2H5UZmrOcrR4fCyLIdK60+4PVrmns8/mEjJUquTwMiLERiWJFmAMQcXdLm2iYYK5JbMhpwM86koU4o+Ob6zUl3kyY4mQrFoPrkgj4+h/TtVzbmSr5LWD76+Pz5gVK11raPVTohahHTCWyczOjvqn6iJxtCNFTJuR3aXKi7UjLjOunVyudDc3um9QQ44fuB4ja02LF+WzaBy04V8ncmtXGxI6ITUR6JVdIhrL98VotCx/ifo0h+TeucOyQvBlPFM/HYDbKoyOBgKfazYuGxk/lcZWPgEmiRTUzUgSoSG7x/57HNXfZvMEgYShk+uOp66Ow4SublCKgcXooYXHpsMWSLnTY7MlCN/Y0YZ48P0qIKKfeB3oyitXcoCGh2NI7Tp11BII6PvQYBcvGQrFKRUctrSZDrw1gRS5BFyrlLF2tElPDKyee+fV42J2jg44wnjP7yi8YamHtqkPC63ygjcnJgaiwnzhfLE2MUBwmDlyQ9Gbw39/trtXd+vGp8FuJtPwAIezgvZ+2UPYCS/DsQQVEW8B47XB4I+u8tisVt1Nq1O91yUqFQfmoLeVDItXMHc+wVhPoEaTULVZcRqUAXd5CipCLol1LL9uCIOpWdkfJhGCxuFq4PpNLaz4S55YEKa743YZouU0grZPjY5hfottdGcqxY8hcdHTwPyS8OAycGF07m2g9rGZSrbETLMLPeBICo2Xyj/mGeq/3SHefynoYux/xezCpbYRQoWlu7UgSJP4x/1oP3U9T6HzKFPC8emh1DjfF0LoylqC/ddzyfosFsnh8IIewIQmnQVcH/56WhgWHfTDo9typEW7Qe+veilNTRPa3ZQ4eBvnezD1eN5qtPREr1exFOPrlciY3fPVBiRFY30ar9fsbBoGRynUu+t//pMrMflinPEedz0ZJ2wSq0MaCWMLUpaznKVC4HJmE0n8YLjKkfFMQaDLjNPI9Tw7SNVZVq0GBcepYDCXjhJVdX5sQobMozi3pctZ01arVRm22pdsK/KZskLVDYceRZl0IsgcS6XKq127mcX5WXOQaUXhIMZQb6DBWZe2ofLtfkZk+nBUo+gPo873qxtlCl6Ro+a5cjXuswWq/WrTskGDXNQRkY0qzT7in+SivWk7S3AiKqhvHQaDoB8kUihLOKW2YHhma5BLh9L3BmxRSJr4AqzRm3QyqSJbgWymZL0oNWKnWSsf9SOuY0fwimzrJjSYkpdvjtO87mKa1g+v6W4rAoFvEhbR7z45DsNxK46p9tX6G2pNFpb6ogXJUX3K+ZacWogY3Pu3qFhM74GIpGkVbXZsnx6Tzd7QIO58kKw5E07wU1BTAYOqgdmu/mXAsdvSYHpfNJt/QbgV9t5//Vi3J5z7gB3TNx+C0B952xPr6/Csw9Bm8jg4jWHQdyWJJT9HcZ6W2aQODwUI+s3of9WPCcoRAdHdVFdhmBRfWWigB+U9z1AP7ifwzbtNtedbl3nHaXmxpubst2LZ0n4w7F5nYr317pJKQl6DXx0vcE0B4AQQWQNcOpwcbo65eb/dalJ7+DDs/j6MMUxzYT0RCye5VMF57iSY1AyLNKVbE7J+HxN6c5GAY0g4XASKKS5vpT0uXBAkoWSGgVli3oc0C0QVirRuKdIGDAmFdJ1kLrEjPdrSqTd3lyVJc2kqTpjqEdvzT+vxwDzqNFNfdeZtUZNTOTbaSemCPx0THjhvHr1Q+Za7qk35q49ILNJv5rdaDRK4pHwzhh0fNzde43m2d9bm1yzYQEzLHtP1ApPpNNq8zqRTbacOd19v9FcqzM62cOApZnl4FF4HXbBVr6mAYT4eH4VagpGiGwpgRj/exz176e0cIzB5dUzEf2obmpoZnOzXGipAyI2JqC1X4eL7brLxwyIzspOitlThpxc/ABvXsL9wohfYbCHCpBzCrLDS3VbYONljnL70kRmZpHmK/Dx46JOZSBg6tu2Pr/9+tUXpwi1RKxk06lUAmf6KiAmxDbqj7w62nvhsSuqa1XHZ7HHLDB9vCjedDiY6xKV/bbQfZqCYcdvcbYVOVz8e3KaOWHQqQ2Q3wXfpoJS+DZ1en5OfTMJierMQdj7M0VV0i+eaJPVWcbtb9XuVkKjLYvIsZItd4kY2z/F6eljavWlq1IWXJTmcTpQ2ZSSY4NvqAYxSUplyK6vhoMXxc3ceMxiS6ldBLzy1Pcq+MqQQ+cglSATLF5sIUsLltPMYCl4npq4Fw2GtRMMfbmNXJEeBy/GIJ2Pob2PqcCngqB4jctpyNprONFRgpFjU5Hf+2MuIlGP1x0I4UJk5zwul9lsU4/9+IQwY7Ghctcrc6fY60bUJDXWBlppFCaKO/OMRwJTapsezvZeVTgA/dosnJXzZ2dAsWK/TA6jGeku04lje9yeDNcQW7SCztTCJUOokkgqE9Q6BmVw8DOTokhttWVlGpMo4+LcC7JK8R92hHAoNmtVQXz++cO+YphVwUx8RdF3+PmDqySuBx0vJ/JwoL6S2VbQCaPE6FAukumLDEb+yqFHVi4wdK3mWF0gMPlVDYNUjnJy5+AwDDdqtb/xoQv0+pBdbjr2vDfdZPoYDlAQKAcPVg1WDBaMVQOqd5swwth4bFz5uEQUCaKLjvKQLAQlckHQW1Py4buBNAmpiyay5kyoSLm1Yo721QLxPzG0mLdcMEwFWLoHsDnpaeZusnAy3c6yYIyPQVcistUJGA/YzbRQLQ+eyEBZojZdSuDhAtnonPyhMq9QDvdhMxuK4/LoBTcLvF7IxWlwc+6MECst5lG9qmCcLNSh5VfzsUhcIXZDcEejEsAKXraA8SFzDTR0ymFgSqHqZ5pFTmQ5alXdNu65ciWS/txxb5xDJsgXX6IIgAi/SJ2dVRhBMYlKsSDiAliW5wTQI5Yb2ajls7Ia9KFSYsRGmcpR3RowDsfwsL9yOF6zRMewwJxUiFie0IyuXc0yfxc4v4AarmeslESx5RbCRHS6itCNDtNJQi5oEEt0UjlIh6slcBlGeWljJ9msviiylS0Es2NJSgK9vtYas7WVNU1OYJkFzEynj4Hhf2ulclnWkgVhqSxAKVkhp9OoUjY72W6m7XJayPmdNZALL+cKVDJVXDfsd5uJRGmAkSFPIxKEw1ZhIeTUgrGEJQPT2krc7zrq7tMdmq9Aw8fSM0fBPiFBXS7KbbCnEAmREcSD5C3K4wqlS3r4JSKtDKei00VbAwEla8Pb4NzMQQIjFBLTo0KFEeUamdieEWWZarqMubEy74bALNdKQ2lrsl4jywYQgqw0Bc1AQZus06LKnqpTjcRlPuOOlXNBLtpkaZCTrYjwVKHohquJY+qcqDkcZJSKYxrkHGbjIhgXOlt3fA7WTU0zQwLszTWzoISO3wAyT6AdJhnqD9tJbp+X1gzd0oqBPSWfaeqPPDUz0czDwELeE1OHdEoPU+1SRxJupLgPCI7kL8hEFc/SZTGaBDnZZLGzpZ+zoH56yQ6IG5fn5tV1L8EGmviBW7b1jQe/c4LjfVsgaGxhQ69TnIiLMAZvSl2cJlCeWDxj0Mn7I3dVAVbx0fsb9g3DHH3h4X0bGDGZ2D3icdAcdzsOgkEhfdR8A5Z/K47MZX2Tj0uDk4dC3t8uSF+IG9c46ikJ7/PBUnqNNCiEHvuxj6nYsLb/kUzq14aBgyk27+lg89VxuZkmT537O1LwDd5M1PkJG15KwjJkDNbz2TDwwWyzM20YHf4BVwfOOAm1dhBHU3QxPzspOqV1PdTbpE7Hhurt8OYVy1fOkMtSMGbt6lCKQtZHoI66TFapOSab6YyBnwEqftyJRBCW2Sc0ojg1TO24g0JvN0jrw/1i8uhE/8NM7p8I6gnYm6S2A4XgTAGc1IWweaxU5nCKZpkD94LfRBmPZ6pGZfdxtF0lrGbKQuinWz/OtoWUCN+fiRb9QXyxSS4dGoKK94//gwdOHiH9DovielTFRJ2UfeAk/War/3DOtkPmQ3fblrxeuaAPCKRVGtmUc1KDnQJ2LhB7ZPB8fyNo5DciMYVgtJ4jQ2kJTBYPg/Ai+P8CuCrlkGkCiqnEkJLf1+waW+t5+zxl/q6J9Roz1XkGvCxUOEINIiSLdFv63hrCHidJlIXiucaJtSYiI06qGDGM6K3RT1Ij7BlFZUWjFMksKJcH7Tr4Wqj/vYEe0Cn0ufUOYIC1Oq1HRKpq915FLlU+iTjgFDPI5bP3Mym7fbbT59L92Afe61fLluL5Gtby0JngpE1s+42c6ZKb8Ydl68RhoNP34FbDLYhzwLYy5Oz/qsFv8JIiy5fnIo5OEf295Vk4pGTQl8/5bnq5pb/vYTbWxd32ikj+i0n+WtRKx3vx6p6d8KYqimtWoEAaPwjRFn4LhyD3CBowm4/Voh49l0YwW9zrYbsu5lf5XN5JkHnVILixx0fduAgF+6mhoEEN9sNX8ebKzxzUA9BtfNsjKODpESziN0PUA6Lb+sPMbY2/5OxUHgwfRxx/gSItiGDl3FniYX9YCPSfl49kgWKDCp8kzcjon6eeiROSaO+hyTXPpmmsXpdqYGvVqMMRo/I9odHhoQbeIHDtWIEtqakWmkOctdZC/Pr9hGHGosHkw5DWG3yk4sfFxZbaxLDbw2EXfv4qCBQTy7V6rEhxwwyutsfR+zUoMSHUbENxbzYZVe0eG7AJCUSuRLYoJ2DL9r1b1J392kA5f0mbo2UqtrzDUR4aKI0iYJfXu63AxwKxGGmpcfxGDk8uNuLqYXMfXGuUEPzrqjFvHqTKBzGSbepQwpCgT3foo0FXMZu9gJmNNLpYZEUDQba+ch8otBX2zCGsMtOeMtWKgha6qC70kM6aqMC+deSiGHiXW9JhHDr2eZVFTP8/rnLIcPSdQ9whrc4CI988b3DHGJS4Nxvx8o0W69CRT2Rg6Iy+7xmUU46zn5zi6yYfsDp8kV9eHXVhNZQMyhxHBuAE7bI7KRKRN8ybl5vj0JJMKldIKXEWlUkvLsb9rvLNNqfbZjcqxPRqlipyDSqrE7sC6gp5Q+hedkWdE0pLMafeu0FIUa6SNJtG1u2gzXaUnI9F4piZ8UgMI0h87oGTBJ5M4viblU5s7Gf3DMC4yDWHJO4fHj57KUtkMd/wYd7AI36sFFgFM6zyEtgvvELgq0BgOBFKjYbREUGtqlXAqMRD1cD1y8eLUwTQRXXyWJVAgpCb61PheqeBLnAeVL7cB7i3MTZAZ49tZKWzdJkDAqvUGoYHGDqnoktllhfVI2w2C4l8VUYjSxf80lqRGIRSKsNVYVE0ipH53kpNPWO8QudJLIqylRKVzxEpnIhcvrvElplyuZDLZcj/FIaVSbmcSwZ09uAfJH2wzlagmc3CxIl5DcWSjBnjjESQzWOotxWUtvK/2PeDivTinhP4HtS8N/L0vQu5SJIyrSMQcCSzU3wGhd2D5pHU86in7qihBLgkZu9FHoyBzMbjFbULuEfAS8XWMlBy+Vy9xTbV6amHfx1aaEMwyzqWjUoYnFmZ7A5MYdQrm2/m2WXy8MxSl3u1+rvF96nOzLmr7uyeu0AjP7Vjwk4AQ6QEx4gBl/+cOPnvLmaxV4tr+7jPHNB6P/cvuHEyU3X/bOkC2T0s4WZd47si2A3WqtHxL1VZ2e12p4+LZYlMRT/zeoAdUoFCVq4yUAOu5bXamTZclnQCKTfjK5rt84osQz6r1xfLZpkUlZTt9p1+8y7NWJ3Ta0u1axgBmnKhIZ2eph8mdOIHBspCmewf1VZPIDanhf5CCr9XNcQ80BhCf2MWul+Xhxp+85z+mGfw/Z8vJlsjx/Tu7u4EJknVs2DUYhlNypijIUwO2c3Uk/bBpy2jKzeO3jMW+mfPtyqTuWS7UBRk8HHj03bo6vw+s7t4X2UnNeGyOfs+SbyHj1iP9JwpWnSScZ2o20eZbvBaQvfd+xd3Dnjg8dNbV3e7DppjcB/PZaZY1HjRBsnB4jBbb3mrmPG+D1ZlZ9igK5JNlEPdvwE6HdNQWv4P8C8IeQYd9aNW/oXA8FUWd5KLfd7u7BLoeCuamG07NdN+VnPZj74tshDiJy5+zwIJjjcY0tMNknTar14gYNBpMv4aTxYsUU9ynBviLSryWoYBRAKIs3InrOVdNoUR0qXBHoyenD/LpT7oeGNfi4MzPUc0ObE5kXlWd5Po4KsPiKGX/AuLVZeaff5iQRd0JzbohDcp7rNPSAPAUGK64W3J3puOb9qDpm4oSvE8bAwfbLCHwhajyfIb3Zhd1YaDdngOtsLWSrdHl9vgOnpxDD6Mu50T245njpphRzKqFEm2l0VkN8NpuUqtTtcz8Ixn0CIuMVfXB00gwW9FkHW01ZgxybRXOWEwFPYx4/PmjQdyaHkqSAq7tMoVd5pm3WhWHoDaHQRRxUhKoUD5q9gHg2u5S0zKwlCksNzGNhiCddmsLUegSoJCfd3ny2f9fnVJa45AwUiXS77djUsngbvweBivioNPISGdLgQZDzhvifyCYvhn/cXdVDulsAy1PB05tqRFIci8Q0cXzF6iwY/iWaHhCv+NFty1dzkOjYXDgS6oToMiWgVzbAs9lbgBbPlKvgcHnvFItaqnprVZuvSgFdrhg+C0tRdOHO6gAWs2WeZuMQtj04cq0DPs9b3twCXeYyjc0dfqQIdGP/yUUNRAt6C7AMLTD5C/eBuY7OJxavXyzryunuYZRqIoiKgrErnIUivzPCVyvVVaeUMZhpH5qkMhvDEodaF0wGVwchrlzK79ZsJkkMqNQd9z//IgWd4zmXR6taR+dSzYOujw00PCMFz2Lykjbz7hv2DoIm1dZM/JXRnODTJB9VLJcMjRRuogQc61mRyBRMN3sPIJaZnbFbDKoRpQWG7gY39MehorcvjjX4//BDu1awk0Iv8icr/qbliXqvGR5zyWcS3/rbN69V7Nl35I5dJHITfXOe7rpv6cIe+6ijCsPUVz7i7CdxmPtPAUFByAh/IIHxwApfWmb6taF63G/sbS9AUAjj6T0wwAZ7ZuLeozU9JQ0x4DCFEAgAD9eVcAzK3d12poqzHkjp9EZErt1VjtJLO3nT5CLdFYB0Tozn7Ne9RXg0YAK02O0fWasIAS3mTEB26/lPQSqqpGYxFfmyQKnzCDSEKOIHmH26qq0A6FlAWs+nivlFc2kvreXFLeIGkf+6pWrHlJtYmkT9DbbjpCJVSXVRASUPswUpuygj2VGVDtqARgCgp7+6uOJO4qCpO0GAZVDqr2u7dVj6zAEysXNDnwtb+T1er9oFi5lKnO7zS9XdMmugqIkSrDJDXqy96xRwJ7RDJJatZW1QOdv1VppbGXVXmtkL6K8cLCpRGs5WII6fE1/AXaoQqWQxTmQB3MhWJ7LO1csexBydRnicysl/GbhfphnZkqNRsEThG9RqWzV3mOquULtuY8faNhmDeJOhPwtYi/BV2S0CNYcZG4NZ5c93LlFzqj6tOjPccl6jaSOI9yg8wHIPlXdoiVF5hjgXxJl+libkwkD4hJMY2Z9b4XjH5U4YcRXpWLRSTEMAtmIZvlY1S1oxpqaSwt+zGvanmyv1sEWz1R/icSCo20EmUQLIv6ypNXG+mqwJIpgaTWcAFmwF3Ru1dYC+3RzXLPllKLlVX9vvdoIkTqHXOpDZJJo/cJI07zRoy4Xfd38qqIXwFckjkk0YqkUlMyAPuJHz4CZIoZhJbBIsTIaJ4wJ7JVDeK+y+t51U9YssVPUeQBPy2cumImTQUQoyAULfurSaI6GAFkYYpZqUisnUgkZTD8Utid88sgc9gvh80evwIqb/uV4DziV2Gt86uZrPVraLafjH+jFTf+jXsc+TeZMeHftE8P3Wz+6QMnw4qQmKoCeRCwSQK+ipTLtY/zALFFp8LppKjBKALFaS5OVFBvSCcolX7JVSQDDH5CtPAEnLNVFUNhDbzAzKp14DW8JUDvU6WxFdLnivSNlFLlzxaLLTlx4MiREwq8ZXrKJJ7QLPkeCmnGXsrkYYmmGo60gnqx+JJXBG5BK31GcSzszFbHWdWWvIedJ5dsZcGJJiJ+4zAnfUGyc5XlgH0s2GGlmYGII+plsZhLm2pvr1jTtlbjs+s/OdHxy4jvM3wCAAA=) format("woff2");font-weight:300 900;font-display:swap}
+:root{--fa:#6fd3ee;--fb:#1aa3c7;--fc:#0f86a8;--fink:#fff;--fsoft:#dff3fa;--fdeep:#0a5f78;
+--tile:var(--fsoft);--tdeep:var(--fdeep);--bg:#fff;--card:#fff;--ink:#203040;--muted:#5a6b7a;--faint:#7d8e9b;--line:#e3e7ec;--edge:#84919d;--sep:#eef1f4;--chipbg:#f2f4f6;--field:#f4f5f7;
+--pf:#4d5d6c;--pe:#e3e9ee;--warm:#fff3dc;--warm-ink:#7a5000;--ok:#e4f5d3;--ok-ink:#2f5a12;--bad:#a8203a;--bad-soft:#fde6ec;--changed:#fff6e0;--changed-ink:#203040;
+--sans:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,Consolas,Menlo,monospace;color-scheme:light}
+html[data-theme=dark]{--bg:#111319;--card:#1a1d26;--ink:#f1f3fb;--muted:#aab0c8;--faint:#8e95b0;--line:#2c303c;--edge:#6d7590;--sep:#242833;--chipbg:#242833;--field:#1e212b;--pf:#c3ccd4;--pe:#353a5e;
+--tile:color-mix(in srgb,var(--fb) 22%,#222540);--tdeep:var(--fa);--warm:#3a3020;--warm-ink:#ffd27a;--ok:#22391a;--ok-ink:#c4ecaa;--bad:#ff9db4;--bad-soft:#3a1d29;--changed:#3a3020;--changed-ink:#fff;color-scheme:dark}
+html[data-theme=dark][data-flavor=black]{--tdeep:#e4e4ea}html[data-flavor=matrix]{--tdeep:#4dff88}
+*{box-sizing:border-box;min-width:0}html{-webkit-text-size-adjust:100%;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,p,ul,ol,dl,dd,fieldset{margin:0;padding:0}ul,ol{list-style:none}fieldset{border:0}
+h1{font-weight:800;letter-spacing:-.035em;line-height:1.06}h2,h3,legend{font-weight:700;letter-spacing:-.02em;line-height:1.25}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--tdeep);outline-offset:2px}#main:focus{outline:0}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:0;z-index:20;padding:12px 16px;background:var(--card)}.skip:focus{left:8px;top:8px}
+a{color:var(--tdeep);text-underline-offset:3px}code{font-family:var(--mono);font-size:.94em}
+
+.bar{display:flex;align-items:center;gap:10px;min-height:60px;padding:max(8px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));border-bottom:1px solid var(--line);background:var(--card)}
+.brand{white-space:nowrap;display:flex;align-items:center;gap:10px;min-height:44px;padding:0;border:0;background:none;font-weight:800;font-size:18px;letter-spacing:-.02em}
+.crumb{font-size:14px}.crumb a{display:inline-flex;align-items:center;min-height:44px;color:var(--muted);text-decoration:none}.crumb a:hover{text-decoration:underline}
+.private{margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:14px;color:var(--ok-ink);background:var(--ok);border-radius:99px;padding:5px 12px;white-space:nowrap}
+.lock{flex:none;width:11px;height:8px;border-radius:2px;background:currentColor;position:relative;margin-top:4px}.lock:before{content:"";position:absolute;left:2px;bottom:7px;width:7px;height:6px;border:2px solid currentColor;border-bottom:0;border-radius:5px 5px 0 0}
+.icon{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--card);flex:none}
+.palette{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:flex-end;padding:8px 16px;border-bottom:1px solid var(--line)}
+.dot{width:36px;height:36px;padding:0;border:2px solid transparent;border-radius:50%;background:none;display:grid;place-items:center}.dot i{width:24px;height:24px;border-radius:50%}.dot[aria-pressed=true]{border-color:var(--ink)}
+
+.btn{min-height:44px;padding:9px 18px;border-radius:99px;border:0;background:var(--chipbg);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;line-height:1.2}
+.btn:hover{background:color-mix(in srgb,var(--chipbg) 88%,var(--ink))}.btn:active{transform:translateY(1px)}
+.go{background:linear-gradient(135deg,color-mix(in srgb,var(--tdeep) 78%,var(--fb)),var(--tdeep));color:var(--card);font-weight:700}.go:hover{background:var(--tdeep)}
+.big{min-height:56px;padding:12px 26px;font-size:17px}.wide{width:100%}.quiet{background:none;color:var(--tdeep);padding-inline:10px}
+.btn[disabled]{opacity:.5;cursor:default}
+input:not([type=checkbox]):not([type=radio]),select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--card);font-size:16px}
+textarea{min-height:120px;resize:vertical}input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--tdeep);flex:none;margin:0}
+label.f,.f{display:grid;gap:5px;font-weight:600;font-size:15px}.f small,.help{font-weight:400;color:var(--muted);font-size:14px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:12px}
+
+/* start */
+.start{max-width:1120px;margin:0 auto;padding:clamp(20px,5vw,56px) 16px 40px;display:grid;gap:28px}
+.start h1{font-size:clamp(34px,6vw,60px);max-width:16ch}.start .sub{font-size:18px;color:var(--muted);max-width:52ch;margin-top:12px}
+.drop{border:2px dashed var(--fb);border-radius:24px;background:var(--tile);padding:28px 20px;display:grid;justify-items:center;gap:12px;text-align:center;transition:background .15s}
+.drop.over{background:color-mix(in srgb,var(--fb) 34%,var(--card))}.drop img{width:72px;height:72px;filter:drop-shadow(0 6px 8px rgba(20,40,70,.16))}.drop p{color:var(--ink);font-size:15px}
+.gets{display:grid;gap:14px}.gets li{display:grid;gap:2px;padding-left:16px;border-left:3px solid var(--fb)}.gets b{font-weight:700}.gets span{color:var(--muted);font-size:15px}
+.err{background:var(--bad-soft);color:var(--bad);border-radius:14px;padding:12px 16px;font-weight:600;display:flex;gap:10px;align-items:center;justify-content:space-between}
+
+/* work */
+.work{display:grid}.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.head h1{font-size:20px;letter-spacing:-.02em;overflow-wrap:anywhere}.head .meta{color:var(--muted);font-size:15px}
+.grade{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;background:var(--chipbg);border-radius:99px;padding:6px 14px;min-height:36px}.grade span{color:var(--muted);font-weight:400}
+.tabs{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.tabs button{flex:1;min-height:44px;border:0;border-radius:99px;background:none;font-weight:600;color:var(--muted);padding:6px 10px;font-size:15px;white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--tile);color:var(--tdeep)}
+.side{padding:16px;display:grid;gap:14px;align-content:start}.side h2{font-size:21px}.side>.lede{color:var(--muted);margin-top:-8px}
+.card{border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:grid;gap:8px;background:var(--card)}.card h3{font-size:16px;overflow-wrap:anywhere}
+.card p{font-size:15px;color:var(--muted)}.card .ex{font-size:14px;color:var(--ink);background:var(--field);border-radius:10px;padding:6px 10px;overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row .btn{min-height:44px}.tag{font-size:14px;font-weight:700;border-radius:99px;padding:2px 10px;background:var(--warm);color:var(--warm-ink);justify-self:start}
+.tag.bad{background:var(--bad-soft);color:var(--bad)}.tag.ok{background:var(--ok);color:var(--ok-ink)}.tag.plain{background:var(--chipbg);color:var(--muted)}
+.steps li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--sep);font-size:15px}.steps li:last-child{border:0}.steps small{color:var(--muted);font-size:14px;display:block}
+details.fold{border:1px solid var(--line);border-radius:18px;background:var(--card)}details.fold>summary{list-style:none;cursor:pointer;min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;font-weight:700}
+summary::-webkit-details-marker{display:none}details.fold>summary:after{content:"";width:9px;height:9px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);flex:none;margin-right:4px}details.fold[open]>summary:after{transform:rotate(-135deg)}
+details.fold>div{padding:0 16px 14px;display:grid;gap:10px}
+.pick{display:grid;gap:8px}.pick button{display:grid;gap:1px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 14px;min-height:52px}.pick button:hover{border-color:var(--fb)}.pick b{font-weight:700}.pick span{color:var(--muted);font-size:14px}
+.score{display:grid;gap:8px;font-size:15px}.score div{display:grid;grid-template-columns:110px 1fr 34px;gap:10px;align-items:center}.score i{height:8px;border-radius:9px;background:var(--pe);overflow:hidden}.score i:after{content:"";display:block;height:100%;width:var(--w);background:var(--pf);border-radius:9px}.score b{text-align:right;font-weight:600}
+.map{display:grid;gap:10px}.fieldrow{border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:8px}.fieldrow .top{display:flex;justify-content:space-between;gap:8px;align-items:center}.fieldrow h3{font-size:16px;overflow-wrap:anywhere}
+.fieldrow details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--tdeep);font-weight:600;font-size:15px}.fieldrow details>div{display:grid;gap:12px;padding-bottom:6px}
+.vals{display:grid;gap:6px;max-height:340px;overflow:auto;padding:3px}.vals div{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;font-size:15px}.vals div>span{overflow-wrap:anywhere}.vals small{color:var(--muted)}
+.tally{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tally div{background:var(--tile);border-radius:14px;padding:12px;display:grid}.tally b{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1}.tally span{font-size:14px;color:var(--ink)}
+.dl{display:grid;gap:8px}.dl button:not(.btn){display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 16px;min-height:56px}.dl button:not(.btn):hover{border-color:var(--fb)}.dl b{display:block;font-weight:700}.dl span span{color:var(--muted);font-size:14px;display:block}.dl i{font-style:normal;font-weight:600;color:var(--tdeep);font-size:15px;flex:none}
+.seg{display:inline-flex;background:var(--chipbg);border-radius:99px;padding:3px}.seg button{white-space:nowrap;border:0;background:none;border-radius:99px;min-height:38px;padding:4px 14px;font-weight:600;font-size:15px;color:var(--muted)}.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+
+/* data */
+.data{display:grid;grid-template-rows:auto 1fr auto;border-top:1px solid var(--line)}.tools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;font-size:15px}.tools .what{color:var(--muted)}.legend{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}.legend:before{content:"";width:14px;height:14px;border-radius:4px;background:var(--changed);border:1px solid var(--edge)}.legend.bad:before{background:var(--bad-soft)}
+.grid{overflow:auto;max-height:70vh;border-block:1px solid var(--line)}.grid table{border-collapse:separate;border-spacing:0;font:14px/1.4 var(--sans)}
+.grid th,.grid td{border-right:1px solid var(--sep);border-bottom:1px solid var(--sep);padding:6px 10px;text-align:left;white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis;background:var(--card)}
+.grid thead th{position:sticky;top:0;background:var(--field);z-index:2;padding:0}.grid thead button{border:0;background:none;width:100%;min-height:44px;padding:5px 10px;text-align:left;font-weight:700;display:grid;line-height:1.2}.grid thead button:hover{background:var(--tile)}.grid thead small{font-weight:400;color:var(--muted);font-size:13px}.grid thead span{padding:12px 10px;display:block}
+.grid .no{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;font-weight:400}.grid td.ch{background:var(--changed);color:var(--changed-ink)}.grid td.bd{background:var(--bad-soft)}.grid td.em{color:var(--muted)}.grid td.why{white-space:normal;min-width:240px;max-width:340px}
+.pager{display:flex;align-items:center;gap:10px;padding:8px 16px;font-size:15px;color:var(--muted)}
+.busy .side,.busy .grid{opacity:.6;transition:opacity .2s .25s}
+dialog{border:0;border-radius:24px;padding:0;width:min(560px,calc(100vw - 24px));max-height:min(88vh,820px);color:var(--ink);background:var(--card)}dialog::backdrop{background:rgba(15,25,40,.45)}
+.dlg{display:grid;grid-template-rows:auto 1fr auto;max-height:min(88vh,820px)}.dlg header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 16px 10px 20px}.dlg h2{font-size:20px;overflow-wrap:anywhere}.dlg .body{overflow:auto;padding:4px 20px 16px;display:grid;gap:14px;align-content:start}.dlg footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 12px}
+.foot{border-top:1px solid var(--line);padding:20px 16px 32px;font-size:15px;color:var(--muted);display:grid;gap:8px;justify-items:center;text-align:center}.foot ul{display:flex;flex-wrap:wrap;gap:2px 18px;justify-content:center}.foot a{display:inline-flex;align-items:center;min-height:44px}
+@media (max-width:1023px){.work[data-tab=data] .side,.work:not([data-tab=data]) .data{display:none}.data{border-top:0}.grid{max-height:none}}
+@media (max-width:520px){.private .xt{display:none}.tools .seg{width:100%}.tools .seg button{flex:1;padding-inline:8px;font-size:14px}.private{font-size:13px;padding:5px 9px}.brand span{font-size:16px}.tabs{padding:6px 8px}.tabs button{padding:6px 5px;font-size:14px}.crumb{display:none}}
+@media (min-width:1024px){
+.bar{padding-inline:24px}.start{grid-template-columns:1.15fr 1fr;gap:32px 56px;align-items:center;padding-top:7vh}.start>.intro{grid-column:1}.start>.drop{grid-column:2;grid-row:1/span 2;padding:56px 32px}.start>.err{grid-column:1/-1}
+body.on{height:100vh;overflow:hidden;display:grid;grid-template-rows:auto auto 1fr}body.on .foot{display:none}body.on main{min-height:0;grid-row:3}
+.work{grid-template:auto auto 1fr/minmax(400px,30vw) 1fr;height:100%}.head{grid-column:1/-1;padding-inline:24px}.tabs{position:static;grid-column:1;border-right:1px solid var(--line)}.tabs [data-tab=data]{display:none}
+.side{grid-column:1;grid-row:3;overflow:auto;border-right:1px solid var(--line);padding:18px 24px 28px}.data{grid-column:2;grid-row:2/span 2;border:0;min-height:0}.grid{max-height:none;min-height:0}}
+@media (prefers-reduced-motion:no-preference){.drop img{animation:fl 5.5s ease-in-out infinite}@keyframes fl{50%{transform:translateY(-6px)}}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="../"><span aria-hidden="true">&lsaquo;&nbsp;</span>About</a></nav>
+  <button type="button" class="brand" data-act="home" aria-label="Spreadsheet Cleaner, open another file"><img src="data:image/webp;base64,UklGRkAGAABXRUJQVlA4WAoAAAAQAAAAnwAAnwAAQUxQSGQBAAABCknWtpl2dbJj204GYGsGdnrp2badKdhOH9e27a4dY/ey/qqb+ltBnaqImAB+2lEdPX1YiQXfosnVc7Arg9kOCFByPqkkH8exr1Il/DeZdbG/SWk/+LJNmVXJN7PN9isFNwyY5rdFwWdzpoXS8NOSacE0/BD/jWJgeARGUmFveFgDhRqXlJ7lq7eOwGf7FOzelYe9ttyT4kKDR+8bleGi14NY1nuV8e8FGf2WbZX5XOiTaDzQIpA3EEjc0KJQSDDH51okPpNQlSoaK4HM7+NBmsHEruNhPQYmT0UkhxnABIcZxsQQzDgmxk6mEOiRp94T6JFn/jvz3zE4Aj3y2IshTAzDDGCCw+RhIhcmZh0P/ySM2T083DWD4eV4KOPADk+xwAUUj1/HwXo8h689wMB+rYagfuM2+7Ya9Ehwnv6WdW+4hrRb1yuWvZJunEKnxI75S9cZfEF0JDppaFX0DRjMFc3x7FZQOCC2BAAAUCEAnQEqoACgAD5hLJFFtaehl1p0YVgGBKA9Jtl+XiN7OP5VMwH8vjD/L+uT/d+r7xS+mn/OvQB+uv7K+876IPQA/wH+A62X0APLQ/cP4YvKA1Sc8MG0iAvjM3HFZZXctNy2dufzQZfhV8g4GRErlEdpKN2PH2hcdpqD7vGfDEvlUX59Dll5gKv3BbGRsO8EBQRuue97sDtLkxbEfijQ/gada64HtmSnfs24ndLmtSJs0GogEhHklAY8g5XUAWelZg7zXj/OUP3cgRIrzhy2P0MIxx3BkzPVWWsLn1itrP8Pcp85/bFGPzq/g1WeZHKF/TLl9AAZRoAAEBiOcXn9IagdVe96adUmEnkZvR/8mQXGAQAA/v1uSABS/95Ig/dkvmyovb4rrzw/8AzetRb6dAf/76jRRVDErFftOszfQxqxOU73StFQq85UKgyP//IV3MeGW1oe7L8uT386J/53K4oojv/zF7WnAofH/cfFrUILdAc+mEinqUnN1w3izqlNzphSZWH/mZ/aU1Gv/6LKo4RX8HqVNMwLuoA7OKdoqZw5gtNcMfpOA/3NhHsN9wxbZDKKnz/TZ0kAoTx9CA1r1RJY877pWQyZrWmZ8UpJ2xw/qDccSuQYTQQxXgXhzXteGPhGOpG2p467BXNwc393sli8grWkCHrEu73ycqHwfCtkv59TjpsJ/onMz2jq3Xj9A802xcqLBMHNzfm284lXHmt0FxMFz7qo4bpTqGlqtnEd388BKOYDOwCnGiPNpSez+/VS6rkFKFW+sM7m+Er/XcRnE6mlTU5o3T4amk1bUb5KnIyQJNP52rdV9lW7Pd76K9dF5j675ts9NTKJgkw9C3zQts34Geid3adDDJhOdD5zo4Do3qCQ8M1kwdlpxOhp00bzFrXXqCHmd9D8VcL4xed96NsusPuf7gV+mJRtiSnw6aifRqZGfRf7oEbBj8rlSH6sYpLaPAkBeV3e36hfDriNMuY+fOP8n2hsxZ126uL3cR+78PwTqEXHQXTClXux2R7C80wrgzbMVFMIqULoMlIDC9NzJqCRxpCEbYPk8izwXit9EN00C7BTplZw0QUh8X8tyWV+qWwfdITOLIRe/NQIxormvSPnRno8w3Zhe0VxkOC2zbq1BYSe2D5d96mkpDq1RpUWaaHDAu/SLtglHvzOJOHHBDt1s6PnyRii7/0/4RAp9swDHBtBplqsAbyD9WdZVq9vktGUb3Qj9g9J6y6vaTw8OIq3qB0MUjC50OoQcWQCmuPjU9wLIVMV+Z8e+R4jL3JIJAK5tpOxpqviDYVF3sngMNNuauT9gI7RzJvGf0KuHE4ae8wFIwxiIIOtp7QlxI3nvIqp75UF6Kljyi5+p55NYeK8XNPv/8O4mi2Ddzmi8Aj2zhuD+lzuwnFtkWTwGf9sqYnONn6RSFIkX8yCQHjV5Jm6s8450Xyh5TuetK9jnCAPnDa0mIk4CZD+Z+09Bv3IVilt6Ssrn8NFMJHe9HLxHQa9UCIsq/SR9xv72/lJ7BOUvuLZlip9gCFW0xoB5IA7/E6VmDAMG5V/G6yHIR/OFaz9cX6pYrHozWZoB0kG3pnUoRwXYJucgPuZOJcncAAA" alt="" width="28" height="28"><span>Spreadsheet Cleaner</span></button>
+  <span class="private" id="private"><span class="lock" aria-hidden="true"></span><span><span class="xt">Stays </span>on this device</span></span>
+  <button type="button" class="icon" id="pal" aria-label="Colors" aria-expanded="false" aria-controls="palette"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-1 .8-1.7 1.9-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg></button>
+</header>
+<div class="palette" id="palette" role="group" aria-label="Colors and light mode" hidden></div>
+<main id="main" tabindex="-1"></main>
+<footer class="foot"><nav aria-label="Site"><ul><li><a href="https://michaelnocito.github.io/">Home</a></li><li><a href="../">About this tool</a></li><li><a href="https://michaelnocito.github.io/privacy.html">Privacy</a></li><li><a href="https://michaelnocito.github.io/analyst-prep-kit/contact.html">Contact</a></li><li><a href="index.html" download="Spreadsheet-Cleaner_v0.5.0.html">Save a copy to use offline</a></li></ul></nav>
+<p>This page counts no visits and cannot send your file anywhere. The sample names and data are made up.</p><p>&copy; 2026 Michael Nocito. v0.5.0. Art: Fluent Emoji by Microsoft (MIT).</p></footer>
+<div id="live" class="sr" role="status" aria-live="polite"></div>
+<input type="file" id="file" class="sr" tabindex="-1" aria-hidden="true" accept=".csv,.tsv,.txt,.xlsx,.xlsm">
+<script id="engine">/* A small .xlsx reader and writer with no dependencies.
+   Reads values the way the Python loader does: dates as YYYY-MM-DD, padded IDs
+   ("00000" formats) with their zeros, everything else as text. */
+const XLSXLite = (() => {
+  'use strict';
+  const td = new TextDecoder(), te = new TextEncoder();
+  const unesc = s => s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(lt|gt|amp|quot|apos));/gi, (m, h, d, n) => h ? String.fromCodePoint(parseInt(h, 16)) : d ? String.fromCodePoint(+d) : { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" }[n.toLowerCase()]).replace(/_x([0-9A-F]{4})_/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '');
+  const attr = (tag, name) => { const m = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(tag); return m ? unesc(m[1] ?? m[2]) : null; };
+  const fail = () => new SC.LoadError('This Excel file could not be read. Open it in Excel, save it again as .xlsx, and try that copy.');
+
+  async function unzip(bytes) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); let e = bytes.length - 22;
+    while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw fail();
+    const files = new Map(); let at = dv.getUint32(e + 16, true);
+    for (let i = dv.getUint16(e + 10, true); i > 0; i--) {
+      if (dv.getUint32(at, true) !== 0x02014b50) throw fail();
+      const n = dv.getUint16(at + 28, true), name = td.decode(bytes.subarray(at + 46, at + 46 + n));
+      files.set(name.replace(/^\//, ''), { method: dv.getUint16(at + 10, true), size: dv.getUint32(at + 20, true), off: dv.getUint32(at + 42, true) });
+      at += 46 + n + dv.getUint16(at + 30, true) + dv.getUint16(at + 32, true);
+    }
+    return async name => {
+      const f = files.get(name); if (!f) return null;
+      const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), data = bytes.subarray(start, start + f.size);
+      if (f.method === 0) return td.decode(data);
+      const s = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return td.decode(await new Response(s).arrayBuffer());
+    };
+  }
+  const isDateFormat = (id, code) => (id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58) || (!!code && /[ymdhs]/i.test(code.split(';')[0].replace(/"[^"]*"|\\.|_.|\[(?!h|m|s)[^\]]*\]/gi, '')) && !/general/i.test(code));
+  function serial(n, d1904) {
+    const p = x => String(x).padStart(2, '0'); let days = Math.floor(n), sec = Math.round((n - days) * 86400); if (sec === 86400) { days++; sec = 0; }
+    const time = `${p(Math.floor(sec / 3600))}:${p(Math.floor(sec / 60) % 60)}:${p(sec % 60)}`;
+    if (n >= 0 && n < 1 && !d1904) return time;
+    const t = new Date(d1904 ? Date.UTC(1904, 0, 1 + days) : Date.UTC(1899, 11, (days < 60 ? 31 : 30) + days));
+    const date = `${String(t.getUTCFullYear()).padStart(4, '0')}-${p(t.getUTCMonth() + 1)}-${p(t.getUTCDate())}`;
+    return sec ? `${date} ${time}` : date;
+  }
+  function numberText(n) {
+    if (Number.isInteger(n)) return Math.abs(n) < 1e21 ? BigInt(n).toString() : String(n);
+    const a = Math.abs(n); if (a >= 1e-4) return String(n);
+    const [m, e] = n.toExponential().split('e'); return `${m}e-${String(Math.abs(+e)).padStart(2, '0')}`;
+  }
+  const colIndex = ref => { let n = 0; for (const c of ref) { const k = c.charCodeAt(0); if (k < 65 || k > 90) break; n = n * 26 + k - 64; } return n - 1; };
+  const texts = xml => [...xml.replace(/<rPh[\s\S]*?<\/rPh>/g, '').matchAll(/<(?:\w+:)?t(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?t>)/g)].map(m => unesc(m[1] || '')).join('');
+
+  async function read(bytes, wanted) {
+    let get; try { get = await unzip(bytes); } catch (e) { throw e instanceof SC.LoadError ? e : fail(); }
+    const book = await get('xl/workbook.xml'), rels = await get('xl/_rels/workbook.xml.rels'); if (!book || !rels) throw fail();
+    const target = {}; for (const m of rels.matchAll(/<(?:\w+:)?Relationship\s[^>]*>/g)) target[attr(m[0], 'Id')] = attr(m[0], 'Target');
+    const list = [...book.matchAll(/<(?:\w+:)?sheet\s[^>]*>/g)].map(m => ({ name: attr(m[0], 'name'), id: attr(m[0], '(?:\\w+:)?id') })).filter(s => /worksheets\//.test(target[s.id] || ''));
+    const sheets = list.map(s => s.name), pick = wanted ? list.find(s => s.name === wanted) : list[0];
+    if (!pick) throw new SC.LoadError(`Sheet '${wanted || ''}' not found. Available sheets: ${sheets.join(', ')}.`);
+    const d1904 = /date1904\s*=\s*"(1|true)"/.test(book);
+    const shared = []; const ss = await get('xl/sharedStrings.xml'); if (ss) for (const m of ss.matchAll(/<(?:\w+:)?si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?si>)/g)) shared.push(texts(m[1] || ''));
+    const st = await get('xl/styles.xml') || '', codes = {}; for (const m of st.matchAll(/<(?:\w+:)?numFmt\s[^>]*>/g)) codes[attr(m[0], 'numFmtId')] = attr(m[0], 'formatCode');
+    const xfs = ((/<(?:\w+:)?cellXfs[\s\S]*?<\/(?:\w+:)?cellXfs>/.exec(st) || [''])[0].match(/<(?:\w+:)?xf[\s/>][^>]*/g) || []).map(x => { const id = +(attr(x, 'numFmtId') || 0), code = codes[id]; return { date: isDateFormat(id, code), pad: code && /^0{2,}$/.test(code) ? code.length : 0 }; });
+    let path = target[pick.id].replace(/^\//, ''); if (!path.startsWith('xl/')) path = 'xl/' + path;
+    const xml = await get(path); if (xml === null) throw fail();
+    const rows = [];
+    for (const r of xml.matchAll(/<(?:\w+:)?row(\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
+      const no = +(attr(r[1] || '', 'r') || rows.length + 1); while (rows.length < no - 1) rows.push([]);
+      const row = [];
+      for (const c of (r[2] || '').matchAll(/<(?:\w+:)?c(\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
+        const a = c[1] || '', ref = attr(a, 'r'), j = ref ? colIndex(ref) : row.length, type = attr(a, 't') || 'n', inner = c[2] || '';
+        while (row.length < j) row.push('');
+        const v = /<(?:\w+:)?v(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?v>/.exec(inner), raw = v ? unesc(v[1]) : ''; let out = '';
+        if (type === 's') out = shared[+raw] ?? ''; else if (type === 'inlineStr') out = texts(inner); else if (type === 'str' || type === 'd') out = raw; else if (type === 'b') out = raw === '' ? '' : raw === '1' ? 'True' : 'False'; else if (type === 'e') out = '';
+        else if (raw !== '') { const n = +raw, f = xfs[+(attr(a, 's') || 0)] || {}; out = isNaN(n) ? raw : f.date ? serial(n, d1904) : f.pad && n >= 0 && Number.isInteger(n) ? numberText(n).padStart(f.pad, '0') : numberText(n); }
+        row[j] = out;
+      }
+      rows.push(row);
+    }
+    return { rows, sheets, sheet: pick.name };
+  }
+
+  const CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })();
+  const crc = b => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  function zip(entries) {
+    const parts = [], dir = []; let off = 0;
+    for (const [name, text] of entries) {
+      const n = te.encode(name), d = te.encode(text), c = crc(d), head = (sig, len) => { const b = new Uint8Array(len + n.length), v = new DataView(b.buffer), k = sig === 0x04034b50 ? 4 : 6; v.setUint32(0, sig, true); if (k === 6) v.setUint16(4, 20, true); v.setUint16(k, 20, true); v.setUint16(k + 2, 0x0800, true); v.setUint16(k + 8, 0x21, true); v.setUint32(k + 10, c, true); v.setUint32(k + 14, d.length, true); v.setUint32(k + 18, d.length, true); v.setUint16(k + 22, n.length, true); if (k === 6) v.setUint32(42, off, true); b.set(n, len); return b; };
+      const h = head(0x04034b50, 30); parts.push(h, d); dir.push(head(0x02014b50, 46)); off += h.length + d.length;
+    }
+    const size = dir.reduce((s, b) => s + b.length, 0), end = new Uint8Array(22), v = new DataView(end.buffer);
+    v.setUint32(0, 0x06054b50, true); v.setUint16(8, entries.length, true); v.setUint16(10, entries.length, true); v.setUint32(12, size, true); v.setUint32(16, off, true);
+    const out = new Uint8Array(off + size + 22); let p = 0; for (const b of [...parts, ...dir, end]) { out.set(b, p); p += b.length; } return out;
+  }
+  const colName = j => { let s = ''; for (j++; j > 0; j = Math.floor((j - 1) / 26)) s = String.fromCharCode(65 + (j - 1) % 26) + s; return s; };
+  /* sheets: [{name, head, rows, mark?: Set of "row:col" to shade}]. Every cell is text, so zeros and long IDs survive. */
+  function write(sheets) {
+    const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006/';
+    const cell = (v, r, j, s) => v === '' && !s ? '' : `<c r="${colName(j)}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(String(v)).slice(0, 32767)}</t></is></c>`;
+    const body = s => { const w = s.head.map((h, j) => Math.min(48, Math.max(9, String(h).length, ...s.rows.slice(0, 200).map(r => String(r[j] ?? '').length)) + 2)); return `${X}<worksheet xmlns="${NS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${w.map((x, j) => `<col min="${j + 1}" max="${j + 1}" width="${x}" customWidth="1"/>`).join('')}</cols><sheetData>${[s.head, ...s.rows].map((row, i) => `<row r="${i + 1}">${row.map((v, j) => cell(v, i + 1, j, i === 0 ? 1 : s.mark && s.mark.has(`${i - 1}:${j}`) ? 2 : 0)).join('')}</row>`).join('')}</sheetData></worksheet>`; };
+    return zip([
+      ['[Content_Types].xml', `${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+      ['_rels/.rels', `${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', `${X}<workbook xmlns="${NS}" xmlns:r="${R}"><sheets>${sheets.map((s, i) => `<sheet name="${esc(s.name.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
+      ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="${P}relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+      ['xl/styles.xml', `${X}<styleSheet xmlns="${NS}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDE6EC"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="49" fontId="0" fillId="2" borderId="0" xfId="0" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+      ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, body(s)]),
+    ]);
+  }
+  return { read, write };
+})();
+
+/* Spreadsheet Cleaner engine for the browser.
+   A port of the Python engine in spreadsheet_cleaner/. Same checks, same steps,
+   same setup file. tests/test_web_parity.py runs both on the same files and
+   fails if they disagree. No network, no storage, no DOM: it can run in a
+   Web Worker or in Node. */
+const SC = (() => {
+  'use strict';
+  const VERSION = '0.5.0';
+
+  // ---- text ------------------------------------------------------------------
+  const WS = '[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
+  const WS_RUN = new RegExp(WS + '+', 'g');
+  const WS_ENDS = new RegExp('^' + WS + '+|' + WS + '+$', 'g');
+  const strip = s => s.replace(WS_ENDS, '');
+  const collapse = s => strip(s.replace(WS_RUN, ' '));
+  const cf = s => s.toLowerCase().replace(/ß/g, 'ss');
+  const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u0080-\u0084\u0086-\u009f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/;
+  const HIDDEN_G = new RegExp(HIDDEN.source, 'g');
+  const MOJI = /[\u00c2-\u00c5\u00e2][\u0080-\u00bf\u0152-\u0192\u02c6-\u02dc\u2013-\u2122]/;
+  const hasHidden = s => HIDDEN.test(s);
+  const stripHidden = s => s.replace(HIDDEN_G, '');
+  const CP1252 = (() => {
+    const hi = '\u20ac\u0081\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u008d\u017d\u008f\u0090\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u009d\u017e\u0178';
+    const m = new Map();
+    for (let i = 0; i < 256; i++) m.set(i >= 128 && i < 160 ? hi[i - 128] : String.fromCharCode(i), i);
+    return m;
+  })();
+  function repairEncoding(s) {
+    if (!MOJI.test(s)) return s;
+    const bytes = [];
+    for (const c of s) { const b = CP1252.get(c); if (b === undefined) return s; bytes.push(b); }
+    try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(new Uint8Array(bytes)); } catch (e) { return s; }
+  }
+  const fold = s => cf(s.normalize('NFKD').replace(/\p{M}/gu, ''));
+  const fingerprint = s => [...new Set(fold(s).replace(/['\u2019]/g, '').replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean))].sort().join(' ');
+  const cap = s => s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : s;
+  const titleCase = s => s.replace(/\p{L}+(?:['\u2019]\p{L}+)*/gu, m => {
+    const w = m.toLowerCase();
+    if (w.length > 2 && (w[1] === "'" || w[1] === '\u2019')) return w[0].toUpperCase() + w[1] + cap(w.slice(2));
+    if (w.length > 3 && w.startsWith('mc')) return 'Mc' + cap(w.slice(2));
+    return w[0].toUpperCase() + w.slice(1);
+  });
+  const nameWords = n => n.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const isPhoneName = n => /\b(phone|mobile|cell|fax|tel|telephone)\b/.test(nameWords(n));
+  const count = arr => { const m = new Map(); for (const v of arr) m.set(v, (m.get(v) || 0) + 1); return m; };
+  const by = (...fns) => (a, b) => { for (const f of fns) { const x = f(a), y = f(b); if (x < y) return -1; if (x > y) return 1; } return 0; };
+  const zfill = (s, n) => s.padStart(n, '0');
+
+  /* difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() */
+  function ratio(a, b) {
+    a = [...a]; b = [...b];
+    const total = a.length + b.length;
+    if (!total) return 1;
+    const b2j = new Map();
+    b.forEach((c, j) => { const l = b2j.get(c); if (l) l.push(j); else b2j.set(c, [j]); });
+    let hits = 0;
+    const queue = [[0, a.length, 0, b.length]];
+    while (queue.length) {
+      const [alo, ahi, blo, bhi] = queue.pop();
+      let bi = alo, bj = blo, size = 0, prev = new Map();
+      for (let i = alo; i < ahi; i++) {
+        const next = new Map();
+        for (const j of b2j.get(a[i]) || []) {
+          if (j < blo) continue;
+          if (j >= bhi) break;
+          const k = (prev.get(j - 1) || 0) + 1;
+          next.set(j, k);
+          if (k > size) { bi = i - k + 1; bj = j - k + 1; size = k; }
+        }
+        prev = next;
+      }
+      if (size) {
+        hits += size;
+        if (alo < bi && blo < bj) queue.push([alo, bi, blo, bj]);
+        if (bi + size < ahi && bj + size < bhi) queue.push([bi + size, ahi, bj + size, bhi]);
+      }
+    }
+    return 2 * hits / total;
+  }
+  function couldReach(a, b, limit) {
+    const total = a.length + b.length;
+    if (!total) return true;
+    if (2 * Math.min(a.length, b.length) / total < limit) return false;
+    const left = count(b); let same = 0;
+    for (const c of a) { const n = left.get(c) || 0; if (n > 0) { same++; left.set(c, n - 1); } }
+    return 2 * same / total >= limit;
+  }
+
+  // ---- types -----------------------------------------------------------------
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const MONTH_NO = { sept: 9 };
+  MONTHS.forEach((m, i) => { MONTH_NO[m.toLowerCase()] = i + 1; MONTH_NO[m.slice(0, 3).toLowerCase()] = i + 1; });
+  const TIME = '(?<H>\\d{1,2}):(?<M>\\d{2})(?::(?<S>\\d{2})(?:\\.\\d+)?)?';
+  const SHAPES = [
+    ['(?<Y>\\d{4})-(?<m>\\d{1,2})-(?<d>\\d{1,2})', 'YYYY-MM-DD', ''],
+    ['(?<Y>\\d{4})/(?<m>\\d{1,2})/(?<d>\\d{1,2})', 'YYYY/MM/DD', ''],
+    ['(?<a>\\d{1,2})/(?<b>\\d{1,2})/(?<Y>\\d{4})', 'MM/DD/YYYY', 'DD/MM/YYYY'],
+    ['(?<a>\\d{1,2})-(?<b>\\d{1,2})-(?<Y>\\d{4})', 'MM-DD-YYYY', 'DD-MM-YYYY'],
+    ['(?<a>\\d{1,2})/(?<b>\\d{1,2})/(?<y>\\d{2})', 'MM/DD/YY', 'DD/MM/YY'],
+    ['(?<d>\\d{1,2})\\.(?<m>\\d{1,2})\\.(?<Y>\\d{4})', 'DD.MM.YYYY', ''],
+    ['(?<mon>[A-Za-z]{3,9})\\.? +(?<d>\\d{1,2}), *(?<Y>\\d{4})', 'Month DD, YYYY', ''],
+    ['(?<mon>[A-Za-z]{3,9})\\.? +(?<d>\\d{1,2}) +(?<Y>\\d{4})', 'Month DD YYYY', ''],
+    ['(?<d>\\d{1,2}) +(?<mon>[A-Za-z]{3,9})\\.?,? +(?<Y>\\d{4})', 'DD Month YYYY', ''],
+    ['(?<d>\\d{1,2})-(?<mon>[A-Za-z]{3,9})-(?<Y>\\d{4})', 'DD-Mon-YYYY', ''],
+    ['(?<d>\\d{1,2})-(?<mon>[A-Za-z]{3,9})-(?<y>\\d{2})', 'DD-Mon-YY', ''],
+    ['(?<mon>[A-Za-z]{3,9})\\.? +(?<Y>\\d{4})', 'Month YYYY', ''],
+    ['(?<Y>\\d{4})-(?<m>\\d{1,2})-(?<d>\\d{1,2})[ T]' + TIME + 'Z?', 'YYYY-MM-DD HH:MM:SS', ''],
+    ['(?<a>\\d{1,2})/(?<b>\\d{1,2})/(?<Y>\\d{4}) +' + TIME, 'MM/DD/YYYY HH:MM', 'DD/MM/YYYY HH:MM'],
+  ].map(([p, m, d]) => [new RegExp('^(?:' + p + ')$'), m, d]);
+
+  function buildDate(g, mo, d) {
+    const y = g.Y ? +g.Y : (+g.y < 69 ? 2000 + +g.y : 1900 + +g.y);
+    const H = +(g.H || 0), M = +(g.M || 0), S = +(g.S || 0);
+    if (y < 1 || mo < 1 || mo > 12 || d < 1 || H > 23 || M > 59 || S > 59) return null;
+    const t = new Date(Date.UTC(2000, mo, 0)); t.setUTCFullYear(y, mo, 0);
+    return d > t.getUTCDate() ? null : { y, mo, d, H, M, S };
+  }
+  function readDate(value, dayFirst) {
+    const v = strip(value);
+    if (v.length < 6 || v.length > 30 || !/\d/.test(v.slice(-8))) return null;
+    for (const [re, ml, dl] of SHAPES) {
+      const m = re.exec(v); if (!m) continue;
+      const g = m.groups; let ways;
+      if (g.a !== undefined) {
+        ways = [[+g.a, +g.b, ml], [+g.b, +g.a, dl]];
+        if (dayFirst) ways.reverse();
+      } else ways = [[g.mon ? MONTH_NO[g.mon.toLowerCase()] || 0 : +g.m, +(g.d || 1), ml]];
+      for (const [mo, d, label] of ways) { const t = buildDate(g, mo, d); if (t) return [t, label]; }
+    }
+    return null;
+  }
+  const dateFormat = v => { const r = readDate(v, false); return r ? r[1] : null; };
+  function strftime(t, fmt) {
+    const p = n => zfill(String(n), 2);
+    const map = { Y: zfill(String(t.y), 4), y: p(t.y % 100), m: p(t.mo), d: p(t.d), H: p(t.H), M: p(t.M), S: p(t.S), B: MONTHS[t.mo - 1], b: MONTHS[t.mo - 1].slice(0, 3), I: p(t.H % 12 || 12), p: t.H < 12 ? 'AM' : 'PM', '%': '%' };
+    return fmt.replace(/%([A-Za-z%])/g, (m, c) => c in map ? map[c] : m);
+  }
+  const NUMERIC_DATE = /^(\d{1,2})([/-])(\d{1,2})\2(?:\d{4}|\d{2})(?:\s+\d{1,2}:\d{2})?$/;
+  function isAmbiguousDate(v) { const m = NUMERIC_DATE.exec(strip(v)); if (!m) return false; const a = +m[1], b = +m[3]; return a >= 1 && a <= 12 && b >= 1 && b <= 12 && a !== b; }
+  function dateOrder(values) {
+    let mf = false, df = false;
+    for (const v of values) { const m = NUMERIC_DATE.exec(strip(v)); if (!m) continue; const a = +m[1], b = +m[3]; if (a <= 12 && b > 12 && b <= 31) mf = true; else if (b <= 12 && a > 12 && a <= 31) df = true; }
+    return mf && df ? 'mixed' : mf ? 'month_first' : df ? 'day_first' : 'unknown';
+  }
+  const isScientific = v => /^-?\d(?:\.\d+)?[eE]\+\d{1,3}$/.test(strip(v));
+  function cleanNumber(value) {
+    let v = strip(value);
+    const neg = v.startsWith('(') && v.endsWith(')');
+    if (neg) v = v.slice(1, -1);
+    v = v.replace(/[$\u20ac\u00a3\u00a5% \u00a0\u202f]/g, '');
+    v = /^-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{1,2}$/.test(v) ? v.replace(/\./g, '').replace(/,/g, '.') : v.replace(/,/g, '');
+    return neg && !v.startsWith('-') ? '-' + v : v;
+  }
+  const isInteger = v => /^-?\d+$/.test(cleanNumber(v));
+  const isDecimal = v => /^-?\d*\.\d+$/.test(cleanNumber(v));
+  const isNumber = v => isDecimal(v) || isInteger(v);
+  const isBoolean = v => ['true', 'false', 'yes', 'no', 't', 'f', 'y', 'n'].includes(cf(strip(v)));
+  const isEmail = v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(strip(v));
+  const PHONE_EXT = /[\s,;]*(?:extension|ext|x|#)[\s.:#]*[0-9]{1,6}$/i;
+  function isPhone(value) { const v = strip(value).replace(PHONE_EXT, ''); const n = v.replace(/\D/g, '').length; return n >= 7 && n <= 15 && /^[\d\s()+\-.]+$/.test(strip(v)); }
+  const isDate = v => readDate(v, false) !== null;
+  const TESTS = [['boolean', isBoolean], ['integer', isInteger], ['decimal', isNumber], ['date', isDate], ['email', isEmail], ['phone', isPhone]];
+  const TYPE_TEST = { integer: isInteger, decimal: isNumber, date: isDate, email: isEmail, phone: isPhone, boolean: isBoolean, text: () => true };
+  const TYPES = ['text', 'integer', 'decimal', 'date', 'email', 'phone', 'boolean'];
+  const isDigits = v => /^[0-9]+$/.test(v);
+
+  function infer(present) {
+    const n = present.length;
+    if (!n) return { type: 'empty', confidence: 0, violations: [], formats: [] };
+    const counts = count(present);
+    let best = '', hits = 0, misses = new Set();
+    for (const [name, test] of TESTS) {
+      const failed = new Set(); let bad = 0;
+      for (const [v, c] of counts) if (!test(v)) { failed.add(v); bad += c; }
+      if (n - bad > hits) { hits = n - bad; best = name; misses = failed; }
+    }
+    const confidence = hits / n;
+    if (best && confidence >= 0.6) {
+      const formats = new Map();
+      if (best === 'date') for (const [v, c] of counts) { const l = dateFormat(v); if (l) formats.set(l, (formats.get(l) || 0) + c); }
+      return { type: best, confidence, violations: present.filter(v => misses.has(v)), formats: [...formats].sort((a, b) => b[1] - a[1]) };
+    }
+    const distinct = counts.size, rate = distinct / n;
+    if (distinct <= 40 && distinct < n && (rate <= 0.6 || distinct <= 6)) return { type: 'categorical', confidence: 1 - rate, violations: [], formats: [] };
+    return { type: 'text', confidence: rate, violations: [], formats: [] };
+  }
+
+  // ---- reading files ---------------------------------------------------------
+  class LoadError extends Error {}
+  const PLACEHOLDERS = new Set(['na', 'n/a', 'null', 'none', 'nil', '-', '--', '?', '.']);
+  const isMissing = v => { if (v === null || v === undefined) return true; const t = String(v); return strip(t) === '' || t.toLowerCase() === 'nan'; };
+  const isPlaceholder = v => !isMissing(v) && PLACEHOLDERS.has(cf(strip(v)));
+
+  function parseCsv(text, delimiter, limit = Infinity) {
+    const rows = []; let row = [], cell = '', quoted = false, any = false;
+    const push = () => { row.push(cell); cell = ''; };
+    const end = () => { if (any || row.length) { push(); rows.push(row); } else rows.push([]); row = []; any = false; };
+    for (let i = 0; i < text.length && rows.length < limit; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; } else cell += c;
+      } else if (c === '"' && cell === '') { quoted = true; any = true; }
+      else if (c === delimiter) { push(); any = true; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; end(); }
+      else { cell += c; any = true; }
+    }
+    if (rows.length < limit && (any || row.length || cell)) end();
+    return rows;
+  }
+  function pickDelimiter(text) {
+    const head = text.slice(0, 65536).split(/\r\n|\r|\n/).slice(0, 60).join('\n');
+    let best = ',', top = 0;
+    for (const d of [',', ';', '\t', '|']) {
+      const c = count(parseCsv(head, d).map(r => r.length).filter(n => n > 1));
+      if (!c.size) continue;
+      const [width, hits] = [...c].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
+      const score = hits * 1000 + Math.min(width, 999);
+      if (score > top) { best = d; top = score; }
+    }
+    return best;
+  }
+  function decode(bytes) {
+    for (const e of ['utf-8', 'windows-1252']) { try { return new TextDecoder(e, { fatal: true }).decode(bytes); } catch (x) { /* next */ } }
+    return new TextDecoder('latin1').decode(bytes);
+  }
+  const usedWidth = r => { for (let i = r.length; i > 0; i--) if (!isMissing(r[i - 1])) return i; return 0; };
+  function detectHeader(rows) {
+    const filled = rows.slice(0, 20).map(r => r.filter(v => !isMissing(v)).length);
+    const width = Math.max(0, ...filled);
+    if (width < 3) { const i = filled.findIndex(n => n); return i < 0 ? 0 : i; }
+    const i = filled.findIndex(n => n > (width >= 5 ? 2 : 1));
+    return i < 0 ? 0 : i;
+  }
+  function shape(rows, at) {
+    const header = rows[at] || []; let body = rows.slice(at + 1);
+    while (body.length && !body[body.length - 1].length) body.pop();
+    const width = body.reduce((w, r) => Math.max(w, usedWidth(r)), usedWidth(header));
+    const cols = [], seen = {};
+    for (let i = 0; i < width; i++) {
+      const base = (i < header.length ? collapse(String(header[i] ?? '')) : '') || `(unnamed column ${i + 1})`;
+      let name = base;
+      while (cols.includes(name)) { seen[base] = (seen[base] || 0) + 1; name = `${base}.${seen[base]}`; }
+      cols.push(name);
+    }
+    const out = [], nums = []; let blank = 0;
+    body.forEach((r, k) => {
+      const cells = [];
+      for (let i = 0; i < width; i++) cells.push(isMissing(r[i]) ? '' : String(r[i]));
+      if (cells.some(Boolean)) { out.push(cells); nums.push(at + k + 2); } else blank++;
+    });
+    return { cols, rows: out, nums, blank, header: at + 1 };
+  }
+
+  /* bytes -> table. opts: {sheet, headerRow} */
+  async function load(bytes, name, opts = {}) {
+    const ext = (/\.[^.]+$/.exec(name.toLowerCase()) || [''])[0];
+    let rows, sheets = [], sheet = null;
+    if (['.csv', '.tsv', '.txt'].includes(ext)) {
+      const text = decode(bytes);
+      if (strip(text) === '') throw new LoadError(`The file appears to be empty: ${name}`);
+      rows = parseCsv(text, pickDelimiter(text));
+    } else if (['.xlsx', '.xlsm', '.xls'].includes(ext)) {
+      if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new LoadError(`${name} is password protected or saved in the old .xls format. Open it in Excel, remove the password, and save it as .xlsx.`);
+      ({ rows, sheets, sheet } = await XLSXLite.read(bytes, opts.sheet));
+    } else throw new LoadError(`This file type (${ext || 'none'}) is not supported. Use a .csv, .tsv, .txt, or .xlsx file.`);
+    if (opts.headerRow && opts.headerRow > Math.max(rows.length, 1)) throw new LoadError(`Header row ${opts.headerRow} is outside the file (${rows.length} rows).`);
+    const t = shape(rows, opts.headerRow ? opts.headerRow - 1 : detectHeader(rows));
+    return Object.assign(t, { name, sheet, sheets });
+  }
+
+  // ---- similar values --------------------------------------------------------
+  function groupSimilar(values, typos = true) {
+    const counts = count(values.map(strip).filter(Boolean));
+    if (counts.size < 2 || counts.size > 600) return [];
+    const byKey = new Map();
+    for (const v of counts.keys()) { const k = fingerprint(v); if (k) byKey.set(k, [...(byKey.get(k) || []), v]); }
+    const size = k => byKey.get(k).reduce((s, v) => s + counts.get(v), 0);
+    const keys = [...byKey.keys()].sort(by(k => -size(k), k => k));
+    const digits = s => s.replace(/[^0-9]/g, '');
+    const home = new Map();
+    keys.forEach((k, i) => {
+      if (home.has(k)) return;
+      home.set(k, k);
+      if (!typos) return;
+      for (const o of keys.slice(i + 1)) {
+        if (home.has(o) || Math.min(k.length, o.length) < 5 || digits(k) !== digits(o)) continue;
+        if (2 * Math.min(k.length, o.length) / (k.length + o.length) < 0.88) continue;
+        if (ratio(k, o) >= 0.88) home.set(o, k);
+      }
+    });
+    const merged = new Map();
+    for (const k of keys) merged.set(home.get(k), [...(merged.get(home.get(k)) || []), ...byKey.get(k)]);
+    const groups = [];
+    for (const members of merged.values()) {
+      if (new Set(members.map(cf)).size < 2) continue;
+      const ordered = [...members].sort(by(v => -counts.get(v), v => v));
+      groups.push({ canonical: ordered[0], values: ordered, rows: ordered.reduce((s, v) => s + counts.get(v), 0) });
+    }
+    return groups.sort(by(g => -g.rows, g => g.canonical));
+  }
+
+  // ---- profile ---------------------------------------------------------------
+  const DIMS = ['completeness', 'validity', 'conformity', 'consistency', 'uniqueness', 'structure'];
+  const DIM_LABEL = { completeness: 'Completeness', validity: 'Validity', conformity: 'Conformity', consistency: 'Consistency', uniqueness: 'Uniqueness', structure: 'Structure', integrity: 'Integrity' };
+  const RANK = { error: 0, warning: 1, info: 2 };
+  const KEY_HINTS = new Set(['id', 'code', 'key', 'email', 'uuid', 'guid', 'pk', 'account', 'acct', 'ssn']);
+  const looksLikeKey = n => { const l = n.toLowerCase(); return (l.match(/[a-z]+/g) || []).some(t => KEY_HINTS.has(t)) || l.replace(/ /g, '').endsWith('id'); };
+  const pct = x => `${Math.round(x * 100)}%`;
+  const strayWs = v => v !== strip(v) || v.includes('  ');
+  const show = v => '"' + v.replace(HIDDEN_G, c => `[U+${zfill(c.charCodeAt(0).toString(16).toUpperCase(), 4)}]`) + '"';
+
+  function profile(t) {
+    const issues = [], stats = {};
+    for (const d of DIMS) stats[d] = [0, 0];
+    const add = (dimension, severity, code, title, detail, o = {}) => issues.push(Object.assign({ dimension, severity, code, title, detail, column: null, count: 0, samples: [], fix: null, safe: false }, o));
+    const n = t.rows.length;
+    const raw = t.cols.map((_, j) => t.rows.map(r => r[j]).filter(v => !isMissing(v)));
+    const columns = t.cols.map((name, j) => {
+      const present = raw[j].map(strip), counts = count(present), inf = infer(present);
+      return { name, type: inf.type, confidence: inf.confidence, total: n, present: present.length, missing: n - present.length, distinct: counts.size, unique: present.length === n && counts.size === n && n > 0, top: [...counts].sort((a, b) => b[1] - a[1]).slice(0, 5), formats: inf.formats, order: inf.type === 'date' ? dateOrder(present) : '', stripped: present, inf };
+    });
+
+    // completeness
+    stats.completeness = [columns.reduce((s, c) => s + c.missing, 0), n * t.cols.length];
+    for (const c of columns) {
+      if (!c.missing || !c.total || !c.present) continue;
+      const key = looksLikeKey(c.name);
+      add('completeness', key ? 'error' : 'warning', 'missing', `${c.missing} missing value(s) in '${c.name}'`, `${pct(c.missing / c.total)} of this column is blank.` + (key ? ' It looks like a required identifier.' : ''), { column: c.name, count: c.missing });
+    }
+    let held = 0; const heldSamples = [];
+    raw.forEach(vals => vals.forEach(v => { if (isPlaceholder(v)) { held++; const s = strip(v); if (!heldSamples.includes(s) && heldSamples.length < 6) heldSamples.push(s); } }));
+    if (held) {
+      stats.completeness[0] += held;
+      add('completeness', 'warning', 'placeholder', `${held} cell(s) hold placeholder text that likely means missing`, 'Values like these read as present but are almost certainly blanks.', { count: held, samples: heldSamples, fix: { type: 'blank_placeholders', columns: 'all' } });
+    }
+
+    columns.forEach((c, j) => {
+      const s = c.stripped, r = raw[j], one = (o = {}) => Object.assign({ column: c.name }, o);
+      // validity
+      if (['integer', 'decimal', 'date', 'email', 'phone', 'boolean'].includes(c.type)) {
+        stats.validity[1] += s.length;
+        const bad = c.inf.violations;
+        if (bad.length) {
+          stats.validity[0] += bad.length;
+          add('validity', c.confidence >= 0.8 ? 'error' : 'warning', 'wrong_type', `${bad.length} value(s) in '${c.name}' are not a valid ${c.type}`, `The column reads as ${c.type} (${pct(c.confidence)} of values), but these do not fit.`, one({ count: bad.length, samples: bad.slice(0, 6) }));
+        }
+      }
+      // conformity
+      stats.conformity[1] += s.length; let off = 0;
+      if (c.type === 'date' && c.formats.length > 1) {
+        const drift = c.formats.slice(1).reduce((x, f) => x + f[1], 0); off += drift;
+        add('conformity', 'warning', 'date_formats', `'${c.name}' mixes ${c.formats.length} date formats`, `Formats found: ${c.formats.map(f => `${f[0]} (${f[1]})`).join(', ')}. Pick one target format to standardize on.`, one({ count: drift, samples: s.filter(isDate).slice(0, 6), fix: dateStep(c), safe: true }));
+      }
+      const ws = r.filter(strayWs);
+      if (ws.length) { off += ws.length; add('conformity', 'warning', 'whitespace', `${ws.length} value(s) in '${c.name}' have stray whitespace`, 'Leading, trailing, or doubled spaces break joins, filters, and lookups.', one({ count: ws.length, samples: ws.slice(0, 6).map(show), fix: { type: 'trim_whitespace', columns: 'all' }, safe: true })); }
+      stats.conformity[0] += Math.min(off, s.length);
+      // consistency
+      if (s.length && !['integer', 'decimal', 'date'].includes(c.type)) {
+        if ((c.type === 'categorical' || c.type === 'text') && !looksLikeKey(c.name)) {
+          const groups = groupSimilar(s, c.type === 'categorical');
+          if (groups.length) {
+            const counts = count(s), map = {}; let rows = 0;
+            for (const g of groups) for (const v of g.values) if (v !== g.canonical) { map[v] = g.canonical; rows += counts.get(v); }
+            add('consistency', 'warning', 'similar_values', `'${c.name}' has ${groups.length} group(s) of values that look like the same thing`, 'Check each group, then merge the ones that really match.', one({ count: rows, samples: groups.slice(0, 6).map(g => g.values.join(' / ')), fix: { type: 'map_values', columns: [c.name], map } }));
+          }
+        }
+        if (c.distinct <= 60) {
+          stats.consistency[1] += s.length;
+          const g = new Map(); for (const v of s) { const k = cf(v); if (!g.has(k)) g.set(k, new Map()); const m = g.get(k); m.set(v, (m.get(v) || 0) + 1); }
+          let rows = 0; const ex = [];
+          for (const m of g.values()) if (m.size > 1) { rows += [...m.values()].reduce((x, y) => x + y, 0); if (ex.length < 6) ex.push([...m.keys()].sort().join(' / ')); }
+          if (rows) { stats.consistency[0] += rows; add('consistency', 'warning', 'casing', `'${c.name}' spells the same value more than one way`, 'A computer treats these as different categories, so counts and pivots split.', one({ count: rows, samples: ex, fix: { type: 'normalize_case', columns: [c.name], mode: c.type === 'email' ? 'lower' : 'consistent' }, safe: true })); }
+        }
+      }
+      // hidden characters, encoding
+      const hid = r.filter(v => hasHidden(repairEncoding(v)));
+      if (hid.length) add('conformity', 'warning', 'hidden_characters', `${hid.length} value(s) in '${c.name}' hold hidden characters`, 'They look right on screen but fail lookups, joins, and key matches.', one({ count: hid.length, samples: hid.slice(0, 6).map(show), fix: { type: 'remove_hidden_characters', columns: 'all' }, safe: true }));
+      const broken = r.filter(v => repairEncoding(v) !== v);
+      if (broken.length) add('validity', 'warning', 'broken_encoding', `${broken.length} value(s) in '${c.name}' have broken accents or quotes`, 'The file was saved in one encoding and opened in another.', one({ count: broken.length, samples: broken.slice(0, 6).map(v => `${v} -> ${repairEncoding(v)}`), fix: { type: 'fix_encoding', columns: 'all' }, safe: true }));
+      // dates that read two ways
+      if (c.type === 'date' && (c.order === 'mixed' || c.order === 'unknown')) {
+        const un = s.filter(isAmbiguousDate), mixed = c.order === 'mixed';
+        if (un.length) add('conformity', 'warning', 'ambiguous_dates', `${un.length} date(s) in '${c.name}' could be read two ways`, mixed ? 'This column holds both month-first and day-first dates, so these are left as they are. Ask whoever sent the file.' : 'Nothing in the column proves the order. They are read month first unless you say day first.', one({ count: un.length, samples: un.slice(0, 6), fix: mixed ? null : { type: 'normalize_dates', columns: [c.name], format: '%Y-%m-%d', day_first: true } }));
+      }
+      // lost digits
+      const sci = s.filter(isScientific);
+      if (sci.length) add('validity', 'error', 'rounded_numbers', `${sci.length} long number(s) in '${c.name}' were rounded by Excel`, 'Values like 1.23457E+11 have lost their last digits. Ask for a new export with this column formatted as text.', one({ count: sci.length, samples: sci.slice(0, 6) }));
+      const dig = s.filter(isDigits);
+      if (dig.length && dig.length >= s.length * 0.5) {
+        const longest = dig.reduce((m, v) => Math.max(m, v.length), 0); let width = 0, short = [];
+        if (/\b(zip|zipcode|postal|postcode)\b/.test(nameWords(c.name))) { width = 5; short = dig.filter(v => v.length === 3 || v.length === 4); }
+        else if (longest > 1 && dig.some(v => v[0] === '0' && v.length === longest)) { width = longest; short = dig.filter(v => v.length < longest); }
+        if (short.length) add('conformity', 'warning', 'lost_zeros', `${short.length} value(s) in '${c.name}' lost their leading zeros`, `The full codes here are ${width} digits long, so 0s were dropped from the front.`, one({ count: short.length, samples: short.slice(0, 6), fix: { type: 'pad_zeros', columns: [c.name], width } }));
+      }
+      // phones
+      if (c.type === 'phone' || isPhoneName(c.name)) {
+        const shapes = new Set(s.filter(isPhone).map(v => v.replace(/\d/g, '9')));
+        if (shapes.size > 1) add('conformity', 'warning', 'phone_formats', `'${c.name}' writes phone numbers ${shapes.size} different ways`, 'Most systems want one format, such as +15551234567.', one({ count: s.length, samples: s.slice(0, 6), fix: { type: 'normalize_phone', columns: [c.name], format: 'e164', country_code: '1' } }));
+      }
+      // full names
+      const w = nameWords(c.name);
+      if (/\b(fullname|name)\b/.test(w) && !/\b(first|last|middle|company|account|product|user|file)\b/.test(w) && !t.cols.some(o => /\b(last ?name|surname|lname)\b/.test(nameWords(o)))) {
+        const people = s.filter(v => /^\p{L}[^\d_@]*[\s,]+[^\d_@]+$/u.test(v));
+        if (people.length >= Math.max(2, s.length * 0.8) && c.distinct / c.present >= 0.5) {
+          const pre = ['name', 'full name', 'fullname'].includes(w) ? '' : c.name + ' ';
+          add('structure', 'info', 'full_names', `'${c.name}' holds first and last names together`, 'Most target systems store them in separate fields.', one({ count: people.length, samples: people.slice(0, 6), fix: { type: 'split_column', columns: [c.name], mode: 'full_name', into: ['first_name', 'middle_name', 'last_name', 'suffix'].map(p => pre + p) } }));
+        }
+      }
+      // key uniqueness
+      const mail = c.type === 'email';
+      if (s.length && (looksLikeKey(c.name) || mail)) {
+        const k = mail ? s.map(cf) : s, counts = count(k), dup = k.length - counts.size;
+        stats.uniqueness[0] += dup; stats.uniqueness[1] += k.length;
+        if (dup) add('uniqueness', 'error', 'duplicate_key', mail ? `${dup} row(s) reuse an address already in '${c.name}'` : `'${c.name}' looks like an identifier but has ${dup} duplicate value(s)`, 'A key must be unique before it can load. Check that these are the same record before merging.', one({ count: dup, samples: [...counts].filter(x => x[1] > 1).map(x => x[0]).slice(0, 6), fix: { type: 'dedupe_rows', columns: 'all', keys: [c.name], keep: 'most_complete', merge: true } }));
+      }
+    });
+
+    if (n) {
+      const dup = n - new Set(t.rows.map(r => r.join('\u0001'))).size;
+      stats.uniqueness[0] += dup; stats.uniqueness[1] += n;
+      if (dup) add('uniqueness', 'warning', 'duplicate_rows', `${dup} fully duplicate row(s)`, 'These rows repeat another row exactly and should be reviewed for merge.', { count: dup, fix: { type: 'dedupe_rows', columns: 'all' }, safe: true });
+    }
+    const empty = columns.filter(c => !c.present).map(c => c.name), unnamed = t.cols.filter(c => c.startsWith('(unnamed column'));
+    stats.structure = [t.blank + empty.length, n + t.cols.length + t.blank];
+    if (t.header > 1) add('structure', 'info', 'header_row', `Column names start on row ${t.header}`, 'The line(s) above the table were read as a title and skipped.', { count: t.header - 1 });
+    if (t.blank) add('structure', 'info', 'blank_rows', `${t.blank} fully blank row(s) ignored`, 'Blank rows were skipped so they do not distort the profile.', { count: t.blank });
+    for (const c of empty) add('structure', 'warning', 'empty_column', `Column '${c}' is completely empty`, 'Drop it, or confirm it is expected to arrive empty.', { column: c, count: n, fix: { type: 'drop_empty_columns', columns: 'all' }, safe: true });
+    if (unnamed.length) add('structure', 'info', 'no_header', `${unnamed.length} column(s) have no header`, 'Unlabeled columns are hard to map to a target field.', { count: unnamed.length, samples: unnamed.slice(0, 6) });
+
+    const scores = {}; for (const d of DIMS) scores[d] = stats[d][1] <= 0 ? 100 : Math.round(1000 * (1 - Math.min(1, stats[d][0] / stats[d][1]))) / 10;
+    const score = Math.round(10 * DIMS.reduce((x, d) => x + scores[d], 0) / DIMS.length) / 10;
+    const grade = score >= 95 ? 'A' : score >= 85 ? 'B' : score >= 70 ? 'C' : score >= 50 ? 'D' : 'F';
+    for (const c of columns) { delete c.stripped; delete c.inf; }
+    issues.sort((a, b) => RANK[a.severity] - RANK[b.severity] || b.count - a.count);
+    return { rows: n, cols: t.cols.length, columns, issues, scores, score, grade, errors: issues.filter(i => i.severity === 'error').length, warnings: issues.filter(i => i.severity === 'warning').length };
+  }
+
+  // ---- recipes ---------------------------------------------------------------
+  function dateStep(c) {
+    const s = { type: 'normalize_dates', columns: [c.name], format: '%Y-%m-%d' };
+    if (c.order === 'day_first') s.day_first = true;
+    if (c.order === 'mixed') s.ambiguous = 'keep';
+    return s;
+  }
+  function defaultSteps(report) {
+    const found = new Set(report.issues.map(i => i.code)), names = f => report.columns.filter(f).map(c => c.name), steps = [];
+    if (found.has('broken_encoding')) steps.push({ type: 'fix_encoding', columns: 'all' });
+    if (found.has('hidden_characters')) steps.push({ type: 'remove_hidden_characters', columns: 'all' });
+    steps.push({ type: 'trim_whitespace', columns: 'all' });
+    for (const order of ['month_first', 'day_first', 'mixed']) {
+      const cols = report.columns.filter(c => c.type === 'date' && (c.order === 'unknown' ? 'month_first' : c.order) === order);
+      if (cols.length) steps.push(Object.assign(dateStep(cols[0]), { columns: cols.map(c => c.name) }));
+    }
+    const nums = names(c => ['integer', 'decimal'].includes(c.type) && !isPhoneName(c.name));
+    if (nums.length) steps.push({ type: 'normalize_numbers', columns: nums });
+    const mail = names(c => c.type === 'email');
+    if (mail.length) steps.push({ type: 'normalize_case', columns: mail, mode: 'lower' });
+    const cased = new Set([...names(c => ['categorical', 'boolean'].includes(c.type)), ...report.issues.filter(i => i.code === 'casing' && i.column).map(i => i.column)]);
+    mail.forEach(m => cased.delete(m));
+    if (cased.size) steps.push({ type: 'normalize_case', columns: [...cased].sort(), mode: 'consistent' });
+    steps.push({ type: 'dedupe_rows', columns: 'all' }, { type: 'drop_empty_columns', columns: 'all' });
+    return steps;
+  }
+
+  // ---- contact fields --------------------------------------------------------
+  const STATES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', PR: 'Puerto Rico', GU: 'Guam', VI: 'US Virgin Islands', AS: 'American Samoa', MP: 'Northern Mariana Islands' };
+  const STATE_KEY = new Map();
+  for (const [c, n] of Object.entries(STATES)) { STATE_KEY.set(c.toLowerCase(), c); STATE_KEY.set(n.toLowerCase(), c); }
+  Object.entries({ calif: 'CA', cali: 'CA', colo: 'CO', conn: 'CT', fla: 'FL', ill: 'IL', ind: 'IN', mass: 'MA', mich: 'MI', minn: 'MN', penn: 'PA', penna: 'PA', tenn: 'TN', tex: 'TX', wash: 'WA', wis: 'WI', wisc: 'WI', ariz: 'AZ', 'washington dc': 'DC', 'virgin islands': 'VI', 'n jersey': 'NJ', 'n carolina': 'NC', 's carolina': 'SC', 'n dakota': 'ND', 's dakota': 'SD', 'w virginia': 'WV' }).forEach(([k, v]) => STATE_KEY.set(k, v));
+  function formatState(v, style = 'code') {
+    const code = STATE_KEY.get(cf(v).replace(/\./g, '').replace(/[^a-z ]+/g, '').replace(/ +/g, ' ').trim());
+    return code ? (style === 'code' ? code : STATES[code]) : null;
+  }
+  function formatPhone(value, style = 'e164', country = '1') {
+    let raw = strip(value), ext = '';
+    const m = /[\s,;]*(?:extension|ext|x|#)[\s.:#]*([0-9]{1,6})$/i.exec(raw);
+    if (m) { ext = m[1]; raw = raw.slice(0, m.index); }
+    if (!/^[0-9\s()+\-./]+$/.test(raw)) return null;
+    let d = raw.replace(/[^0-9]/g, ''); const plus = strip(raw).startsWith('+'), intl = plus || d.startsWith('00');
+    if (d.startsWith('00')) d = d.slice(2);
+    let code, local;
+    if (country === '1') {
+      if (d.length === 10 && !plus) { code = '1'; local = d; }
+      else if (d.length === 11 && d[0] === '1') { code = '1'; local = d.slice(1); }
+      else if (intl && d.length >= 8 && d.length <= 15) { code = ''; local = d; }
+      else return null;
+      if (code === '1' && '01'.includes(local[0])) return null;
+    } else if (intl && d.length >= 8 && d.length <= 15) {
+      const same = d.startsWith(country); code = same ? country : ''; local = same ? d.slice(country.length) : d;
+    } else if (d.length >= 6 && d.length <= 13) { code = country; local = d.replace(/^0+/, ''); }
+    else return null;
+    const out = style === 'digits' ? (code === country ? local : code + local) : style === 'national' && code === '1' ? `(${local.slice(0, 3)}) ${local.slice(3, 6)}-${local.slice(6)}` : `+${code}${local}`;
+    return ext ? `${out} x${ext}` : out;
+  }
+  const SUFFIX = new Set(['jr', 'sr', 'ii', 'iii', 'iv', 'v', 'md', 'phd', 'esq', 'dds', 'rn', 'cpa']);
+  const TITLE = new Set(['mr', 'mrs', 'ms', 'miss', 'dr', 'prof', 'rev', 'mx']);
+  const PARTICLE = new Set(['de', 'da', 'del', 'della', 'der', 'den', 'di', 'du', 'la', 'le', 'van', 'von', 'st', 'bin', 'al', 'el', 'dos', 'das']);
+  const bare = w => cf(w.replace(/[.,]/g, ''));
+  function splitName(value) {
+    const pieces = collapse(value).split(',').map(strip).filter(Boolean); let suffix = '';
+    if (pieces.length > 1 && SUFFIX.has(bare(pieces[pieces.length - 1]))) suffix = pieces.pop();
+    if (pieces.length > 1) {
+      let last = pieces[0]; const given = pieces.slice(1).join(' ').split(' '), words = last.split(' ');
+      if (!suffix && words.length > 1 && SUFFIX.has(bare(words[words.length - 1]))) { suffix = words[words.length - 1]; last = words.slice(0, -1).join(' '); }
+      if (given.length > 1 && TITLE.has(bare(given[0]))) given.shift();
+      const g = bare(given[given.length - 1]); if (!suffix && given.length > 1 && SUFFIX.has(g) && g !== 'v') suffix = given.pop();
+      return [given[0], given.slice(1).join(' '), last, suffix];
+    }
+    const words = pieces.length ? pieces[0].split(' ') : [];
+    if (words.length > 1 && TITLE.has(bare(words[0]))) words.shift();
+    if (!suffix && words.length > 2 && SUFFIX.has(bare(words[words.length - 1]))) suffix = words.pop();
+    if (words.length < 2) return [words[0] || '', '', '', suffix];
+    let at = words.length - 1; while (at > 1 && PARTICLE.has(bare(words[at - 1]))) at--;
+    return [words[0], words.slice(1, at).join(' '), words.slice(at).join(' '), suffix];
+  }
+  function splitCity(value) {
+    const text = collapse(value), m = /^(.+?),?\s+([A-Za-z][A-Za-z. ]*?),?\s*([0-9]{5}(?:-[0-9]{4})?)?$/.exec(text);
+    if (m) {
+      const zip = m[3] || '', front = zip ? text.slice(0, text.length - zip.length).replace(/[ ,]+$/, '') : text;
+      const words = front.replace(/,/g, ' , ').split(' ').filter(Boolean);
+      for (let take = 1; take <= 4; take++) {
+        const tail = words.slice(-take); if (words.length <= take || tail.includes(',')) break;
+        let code = formatState(tail.join(' ')); if (!code) continue;
+        const longer = words.slice(-take - 1, -take);
+        const wider = longer.length && longer[0] !== ',' ? formatState([...longer, ...tail].join(' ')) : null;
+        if (wider && wider !== code && words.length > take + 1) { code = wider; take++; }
+        return [words.slice(0, -take).join(' ').replace(/ ,/g, ',').replace(/[ ,]+$/, ''), code, zip];
+      }
+    }
+    return [text, '', ''];
+  }
+
+  // ---- steps -----------------------------------------------------------------
+  const mapCol = (t, j, f, rec) => { let changed = 0; const samples = []; for (const r of t.rows) { const v = r[j]; if (v === '') continue; const w = f(v); if (w !== v) { changed++; if (samples.length < 5) samples.push([v, w]); r[j] = w; } } if (changed) rec.push({ changed, samples }); return changed; };
+  const simple = (f, detail) => (t, cols, p, log) => { const g = f(p); for (const j of cols) { const rec = []; mapCol(t, j, g, rec); if (rec.length) log({ column: t.cols[j], detail: typeof detail === 'function' ? detail(p) : detail, ...rec[0] }); } };
+  const freeName = (t, name) => { let c = name, n = 2; while (t.cols.includes(c)) c = `${name}_${n++}`; return c; };
+  const insertCol = (t, at, name, vals) => { t.cols.splice(at, 0, name); t.rows.forEach((r, i) => r.splice(at, 0, vals[i])); };
+  const dropCols = (t, js) => { for (const j of [...js].sort((a, b) => b - a)) { t.cols.splice(j, 1); for (const r of t.rows) r.splice(j, 1); } };
+  const choose = (step, key, value, allowed) => { if (!allowed.includes(value)) throw new Error(`${step}: unknown ${key} '${value}'.`); return value; };
+
+  const STEPS = {
+    trim_whitespace: simple(() => collapse, 'Trimmed and collapsed whitespace.'),
+    remove_hidden_characters: simple(() => stripHidden, 'Removed zero-width and control characters.'),
+    fix_encoding: simple(() => repairEncoding, 'Repaired accents and quotes broken by a wrong file encoding.'),
+    blank_placeholders: simple(p => { const x = new Set((p.values || []).map(v => cf(strip(String(v))))); return v => isPlaceholder(v) || x.has(cf(strip(v))) ? '' : v; }, 'Turned placeholder text such as N/A into real blanks.'),
+    pad_zeros: simple(p => v => isDigits(v) ? zfill(v, +(p.width ?? 5)) : v, p => `Restored leading zeros to ${p.width ?? 5} digits.`),
+    normalize_state: simple(p => { const s = choose('normalize_state', 'format', p.format || 'code', ['code', 'name']); return v => formatState(v, s) || v; }, p => `Standardized US states to the ${p.format || 'code'}.`),
+    normalize_numbers: simple(() => v => isNumber(v) ? cleanNumber(v) : v, 'Stripped currency symbols and thousands separators.'),
+    normalize_case(t, cols, p, log) {
+      const mode = choose('normalize_case', 'mode', p.mode || 'consistent', ['consistent', 'upper', 'lower', 'title']);
+      for (const j of cols) {
+        let f = { upper: v => v.toUpperCase(), lower: v => v.toLowerCase(), title: titleCase }[mode];
+        if (!f) {
+          const best = new Map();
+          for (const [v, c] of count(t.rows.map(r => r[j]).filter(Boolean))) { const k = cf(v), b = best.get(k); if (!b || c > b[1] || (c === b[1] && v < b[0])) best.set(k, [v, c]); }
+          f = v => best.get(cf(v))[0];
+        }
+        const rec = []; mapCol(t, j, f, rec);
+        if (rec.length) log({ column: t.cols[j], detail: mode === 'consistent' ? 'Standardized spelling/casing to the most common form.' : `Set case to ${mode}.`, ...rec[0] });
+      }
+    },
+    normalize_dates(t, cols, p, log) {
+      const fmt = p.format || '%Y-%m-%d', timed = fmt.includes('%H') || fmt.includes('%I');
+      for (const j of cols) {
+        let unparsed = 0, left = 0; const rec = [];
+        mapCol(t, j, v => {
+          if (p.ambiguous === 'keep' && isAmbiguousDate(v)) { left++; return v; }
+          const r = dateFormat(v) === 'Month YYYY' ? null : readDate(v, !!p.day_first);
+          if (!r) { unparsed++; return v; }
+          return strftime(r[0], fmt) + (!timed && (r[0].H || r[0].M || r[0].S) ? strftime(r[0], ' %H:%M:%S') : '');
+        }, rec);
+        if (rec.length || unparsed || left) log({ column: t.cols[j], changed: 0, samples: [], ...rec[0], detail: `Standardized dates to ${fmt}.` + (unparsed ? ` ${unparsed} value(s) could not be parsed and were left as-is.` : '') + (left ? ` ${left} date(s) that read two ways were left as-is.` : '') });
+      }
+    },
+    normalize_phone(t, cols, p, log) {
+      const style = choose('normalize_phone', 'format', p.format || 'e164', ['e164', 'national', 'digits']), cc = String(p.country_code ?? '1').replace(/\D/g, '') || '1';
+      for (const j of cols) {
+        let failed = 0; const rec = [];
+        mapCol(t, j, v => { const o = formatPhone(v, style, cc); if (o === null) failed++; return o || v; }, rec);
+        if (rec.length || failed) log({ column: t.cols[j], changed: 0, samples: [], ...rec[0], detail: `Standardized phone numbers (${style}).` + (failed ? ` ${failed} value(s) did not look like a full number and were left as-is.` : '') });
+      }
+    },
+    map_values(t, cols, p, log) {
+      const map = new Map(Object.entries(p.map || {}).map(([k, v]) => [k, String(v)])), unmapped = choose('map_values', 'unmapped', p.unmapped || 'keep', ['keep', 'blank']);
+      if (!map.size) return;
+      const folded = p.ignore_case ? new Map([...map].map(([k, v]) => [cf(strip(k)), v])) : null, find = v => folded ? folded.get(cf(strip(v))) : map.get(v), targets = new Set(map.values());
+      for (const j of cols) {
+        let missed = 0; const rec = [];
+        mapCol(t, j, v => { const h = find(v); if (h !== undefined) return h; if (targets.has(v)) return v; missed++; return unmapped === 'keep' ? v : ''; }, rec);
+        if (rec.length) log({ column: t.cols[j], ...rec[0], detail: 'Applied value mapping.' + (missed ? ` ${missed} value(s) had no match and were ${unmapped === 'keep' ? 'kept' : 'blanked'}.` : '') });
+      }
+    },
+    find_replace(t, cols, p, log) {
+      const find = String(p.find ?? ''), to = String(p.replace ?? ''); if (!find) return;
+      let re; const esc = find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      try { re = new RegExp(p.whole_cell ? `^(?:${p.regex ? find : esc})$` : p.regex ? find : esc, (p.whole_cell ? '' : 'g') + (p.match_case ? '' : 'i') + 'u'); } catch (e) { throw new Error('That pattern is not valid. Check the brackets and slashes.'); }
+      const tpl = to.replace(/\$/g, '$$$$'), use = p.regex ? tpl.replace(/\\(\d)/g, '$$$1') : tpl;
+      for (const j of cols) { const rec = []; mapCol(t, j, v => v.replace(re, use), rec); if (rec.length) log({ column: t.cols[j], detail: `Replaced '${find}' with '${to}'.`, ...rec[0] }); }
+    },
+    fill_missing(t, cols, p, log) {
+      const v = String(p.value ?? ''); if (!v) return;
+      for (const j of cols) { let n = 0; for (const r of t.rows) if (r[j] === '') { r[j] = v; n++; } if (n) log({ column: t.cols[j], changed: n, detail: `Filled blanks with '${v}'.`, samples: [['', v]] }); }
+    },
+    fill_down(t, cols, p, log) {
+      for (const j of cols) { let last = '', n = 0; const samples = []; for (const r of t.rows) { if (r[j] === '' && last) { r[j] = last; n++; if (samples.length < 5) samples.push(['', last]); } else last = r[j] || last; } if (n) log({ column: t.cols[j], changed: n, detail: 'Filled blanks with the value above.', samples }); }
+    },
+    split_column(t, cols, p, log) {
+      const names = { full_name: ['first_name', 'middle_name', 'last_name', 'suffix'], city_state_zip: ['city', 'state', 'postal_code'] };
+      const mode = choose('split_column', 'mode', p.mode || 'delimiter', ['delimiter', 'full_name', 'city_state_zip']), into = p.into && p.into.length ? p.into : names[mode] || [], d = String(p.delimiter ?? ',');
+      if (into.length < 2) throw new Error('Name at least two new columns to split into.');
+      if (!d) throw new Error('Say what to split on, such as a comma or a dash.');
+      const parts = v => { if (mode === 'full_name') return splitName(v); if (mode === 'city_state_zip') return splitCity(v); const a = v.split(d); return (a.length > into.length ? [...a.slice(0, into.length - 1), a.slice(into.length - 1).join(d)] : a).map(strip); };
+      for (const col of cols.map(j => t.cols[j])) {
+        const j = t.cols.indexOf(col), old = t.rows.map(r => r[j]), rows = old.map(v => { const x = v === '' ? [] : parts(v); return into.map((_, i) => x[i] || ''); }), made = [];
+        const samples = []; old.forEach((v, i) => { if (v !== '' && samples.length < 5) samples.push([v, rows[i].join(' | ')]); });
+        into.forEach((name, i) => { const vals = rows.map(r => r[i]); if (mode !== 'delimiter' && !vals.some(Boolean)) return; const free = freeName(t, name); insertCol(t, j + 1 + made.length, free, vals); made.push(free); });
+        if (p.keep_original === false) dropCols(t, [j]);
+        log({ column: col, changed: rows.filter(r => r.filter(Boolean).length > 1).length, detail: `Split into ${made.join(', ')}.`, samples });
+      }
+    },
+    merge_columns(t, cols, p, log) {
+      if (cols.length < 2) return;
+      const sep = String(p.separator ?? ' '), names = cols.map(j => t.cols[j]), src = t.rows.map(r => cols.map(j => r[j])), vals = src.map(r => r.filter(Boolean).join(sep));
+      let at = Math.min(...cols); if (p.keep_original === false) dropCols(t, cols); else at = Math.max(...cols) + 1;
+      const name = freeName(t, String(p.into || names.join('_'))); insertCol(t, at, name, vals);
+      const samples = []; src.forEach((r, i) => { if (vals[i] && samples.length < 5) samples.push([r.join(' | '), vals[i]]); });
+      log({ column: name, changed: vals.filter(Boolean).length, detail: `Joined ${names.join(', ')} into ${name}.`, samples });
+    },
+    drop_columns(t, cols, p, log) { if (!cols.length) return; const names = cols.map(j => t.cols[j]); dropCols(t, cols); log({ column: null, changed: names.length, detail: `Dropped column(s): ${names.join(', ')}.`, samples: [] }); },
+    drop_empty_columns(t, cols, p, log) { const js = t.cols.map((_, j) => j).filter(j => t.rows.every(r => r[j] === '')); if (!js.length) return; const names = js.map(j => t.cols[j]); dropCols(t, js); log({ column: null, changed: names.length, detail: `Dropped empty column(s): ${names.join(', ')}.`, samples: [] }); },
+    dedupe_rows(t, cols, p, log) {
+      const keys = p.keys || [], miss = keys.filter(k => !t.cols.includes(k)); if (miss.length) throw new Error(`dedupe_rows: key column(s) not found: ${miss.join(', ')}.`);
+      const keep = choose('dedupe_rows', 'keep', p.keep || 'first', ['first', 'last', 'most_complete']), at = keys.map(k => t.cols.indexOf(k)), groups = new Map(), old = t.rows.map(r => [...r]);
+      old.forEach((r, i) => { const k = keys.length ? at.map(j => cf(collapse(r[j]))) : r; if (keys.length && !k.some(Boolean)) return; const s = k.join('\u0001'); const g = groups.get(s); if (g) g.push(i); else groups.set(s, [i]); });
+      const removed = []; let filled = 0, conflicts = 0; const size = i => old[i].filter(Boolean).length;
+      for (const g of groups.values()) {
+        if (g.length < 2) continue;
+        const win = keep === 'last' ? g[g.length - 1] : keep === 'most_complete' ? g.reduce((b, i) => size(i) > size(b) ? i : b) : g[0], W = t.rows[win];
+        for (const i of g) {
+          if (i === win) continue;
+          old[i].forEach((v, j) => { if (v === '' || v === W[j]) return; if (W[j] === '' && p.merge) { W[j] = v; filled++; } else if (keys.length && cf(strip(v)) !== cf(strip(W[j]))) conflicts++; });
+          removed.push({ row: t.nums[i], kept: t.nums[win], i, values: old[i], cols: [...t.cols] });
+        }
+      }
+      if (!removed.length) return;
+      removed.sort((a, b) => a.i - b.i); const gone = new Set(removed.map(r => r.i));
+      t.rows = t.rows.filter((_, i) => !gone.has(i)); t.nums = t.nums.filter((_, i) => !gone.has(i));
+      const kept = `kept the ${keep.replace('_', ' ')} of each.`;
+      log({ column: null, changed: removed.length, samples: [], removed, detail: keys.length ? `Removed ${removed.length} row(s) sharing ${keys.join(', ')}, ${kept}` + (filled ? ` Filled ${filled} blank(s) from the removed rows.` : '') + (conflicts ? ` ${conflicts} differing value(s) in the removed rows were not used.` : '') : `Removed ${removed.length} exact duplicate row(s), ${kept}` });
+    },
+  };
+
+  /* Apply steps to a table. Never changes the table passed in. */
+  function clean(table, steps) {
+    let t = { ...table, cols: [...table.cols], rows: table.rows.map(r => [...r]), nums: [...table.nums] };
+    const records = [], cells = [], removed = [];
+    steps.forEach((s, at) => {
+      const fn = STEPS[s.type]; if (!fn) throw new Error(`Unknown cleaning step '${s.type}'.`);
+      const before = { cols: [...t.cols], rows: new Map(t.rows.map((r, i) => [t.nums[i], [...r]])) };
+      const cols = s.columns === 'all' || s.columns === undefined ? t.cols.map((_, j) => j) : s.columns.map(c => t.cols.indexOf(c)).filter(j => j >= 0);
+      fn(t, cols, s, r => { records.push({ step: s.type, at, ...r }); if (r.removed) removed.push(...r.removed); });
+      t.cols.forEach((c, j) => { const o = before.cols.indexOf(c); if (o < 0) return; t.rows.forEach((r, i) => { const b = before.rows.get(t.nums[i])[o]; if (b !== r[j]) cells.push([t.nums[i], c, b, r[j], s.type]); }); });
+    });
+    return { table: t, records, cells, removed, changes: records.reduce((x, r) => x + r.changed, 0) };
+  }
+
+  // ---- target ----------------------------------------------------------------
+  const SYN = ['first name|firstname|fname|given name|forename|first', 'last name|lastname|lname|surname|family name|last', 'middle name|middlename|mname|middle initial|mi|middle', 'full name|fullname|name|contact name|display name', 'email|e mail|email address|emailaddress|e mail address|mail', 'phone|phone number|phonenumber|telephone|telephone number|tel|phone no', 'mobile|mobile phone|mobile number|cell|cell phone|cell number|cellphone', 'address|street|street address|address 1|address line 1|address1|addr|addr1|mailing address', 'address 2|address line 2|address2|addr2|suite|unit|apt', 'city|town', 'state|state province|province|region|st|state code', 'postal code|postalcode|zip|zip code|zipcode|postcode|zip postal code', 'country|country code|nation', 'birth date|birthdate|date of birth|dob|birthday', 'start date|startdate|hire date|hiredate|date hired|effective date|date started|signup|signup date|sign up date|join date|joined|created date|date created|customer since', 'end date|enddate|termination date|term date|expiration date|expiry date|date ended', 'company|company name|organization|organisation|account name|employer|business name|vendor name', 'job title|title|position|role', 'department|dept|department name', 'status|account status|record status|active status', 'amount|total|total amount|value|contract value|price', 'notes|note|comments|comment|description|remarks', 'id|record id|external id|legacy id|unique id', 'gender|sex', 'manager|supervisor|reports to|manager name'];
+  const CANON = new Map(); SYN.forEach(l => { const a = l.split('|'); a.forEach(n => CANON.set(n, a[0])); });
+  const FILLER = new Set(['the', 'of', 'a', 'no', 'num', 'number', 'field', 'col', 'column', 'value']);
+  function matchScore(field, source) {
+    const a = nameWords(field), b = nameWords(source); if (!a || !b) return [0, ''];
+    if (a === b || a.replace(/ /g, '') === b.replace(/ /g, '')) return [1, 'same name'];
+    const ca = CANON.get(a), cb = CANON.get(b);
+    if (ca !== undefined && ca === cb) return [0.95, 'same meaning'];
+    if ((ca === 'id' && /\bid$/.test(b)) || (cb === 'id' && /\bid$/.test(a))) return [0.8, 'both are IDs'];
+    const words = s => { const w = s.split(' '), f = w.filter(x => !FILLER.has(x)); return (f.length ? f : w).sort(); }, ta = words(a), tb = words(b);
+    if (ta.join(' ') === tb.join(' ')) return [0.9, 'same words'];
+    const sa = new Set(ta), sb = new Set(tb), [small, big] = sa.size <= sb.size ? [sa, sb] : [sb, sa];
+    if ([...small].every(x => big.has(x)) && big.size - small.size === 1 && Math.max(...[...small].map(x => x.length)) > 2) return [0.78, 'shared words'];
+    const r = ratio(ta.join(' '), tb.join(' ')); return r >= 0.8 ? [Math.round(r * 900) / 1000, 'similar name'] : [0, ''];
+  }
+  function suggestMapping(fields, columns) {
+    const all = []; fields.forEach((f, i) => columns.forEach((c, j) => { const [s, why] = matchScore(f, c); if (s >= 0.7) all.push([-s, i, j, why]); }));
+    all.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
+    const used = new Set(), out = fields.map(f => ({ field: f, source: '', score: 0, reason: 'no match' })), done = new Set();
+    for (const [s, i, j, why] of all) if (!done.has(i) && !used.has(j)) { out[i] = { field: fields[i], source: columns[j], score: -s, reason: why }; done.add(i); used.add(j); }
+    return out;
+  }
+  const num = x => x === '' || x === null || x === undefined || isNaN(+x) ? null : +x;
+  function valueProblems(value, f) {
+    const v = strip(value); if (v === '') return f.required ? [`${f.name} is required but blank`] : [];
+    const out = [];
+    if (f.type && f.type !== 'text' && !TYPE_TEST[f.type](v)) out.push(`${f.name} is not a valid ${f.type}: ${v}`);
+    if (num(f.max_length) !== null && [...v].length > +f.max_length) out.push(`${f.name} is over the limit of ${+f.max_length} characters: ${v}`);
+    if (f.allowed && f.allowed.length && !f.allowed.includes(v)) out.push(`${f.name} is not an allowed value: ${v}`);
+    if (f.pattern) { let re; try { re = new RegExp(`^(?:${f.pattern})$`); } catch (e) { throw new Error(`The pattern for ${f.name} is not valid.`); } if (!re.test(v)) out.push(`${f.name} does not match the pattern: ${v}`); }
+    const lo = num(f.min), hi = num(f.max);
+    if (lo !== null || hi !== null) { const x = cleanNumber(v); if (x !== '' && !isNaN(+x)) { if (lo !== null && +x < lo) out.push(`${f.name} is below the minimum of ${lo}: ${v}`); if (hi !== null && +x > hi) out.push(`${f.name} is over the maximum of ${hi}: ${v}`); } }
+    return out;
+  }
+  function prepare(t, schema) {
+    const F = schema.fields.map(f => schema.key && f.name === schema.key ? { ...f, required: true, unique: true } : f), empty = [];
+    const cols = F.map(f => {
+      const j = t.cols.indexOf(f.source ?? f.name), d = f.default === undefined || f.default === null ? '' : String(f.default), m = f.map || {}, own = k => Object.prototype.hasOwnProperty.call(m, k);
+      if (j < 0 && d === '') { empty.push(f.name); return t.rows.map(() => ''); }
+      return t.rows.map(r => { let v = j < 0 ? '' : r[j]; if (own(v)) v = String(m[v]); else if (own(strip(v))) v = String(m[strip(v)]); return strip(v) === '' ? d : strip(v); });
+    });
+    const where = F.map((f, k) => { if (!f.unique) return null; const m = new Map(); cols[k].forEach((v, i) => { if (v) m.set(v, [...(m.get(v) || []), t.nums[i]]); }); return m; });
+    const ready = [], readyNums = [], fix = [], fixNums = [], problems = [], reasons = new Map(), badFields = [];
+    t.rows.forEach((_, i) => {
+      const found = [], bad = new Set();
+      F.forEach((f, k) => {
+        const v = cols[k][i], here = valueProblems(v, f);
+        if (where[k] && v && where[k].get(v).length > 1) here.push(`${f.name} is used more than once: ${v} (rows ${where[k].get(v).slice(0, 5).join(', ')})`);
+        if (here.length) bad.add(k);
+        for (const h of here) { found.push(h); const kind = h.split(':')[0]; reasons.set(kind, (reasons.get(kind) || 0) + 1); }
+      });
+      const row = cols.map(c => c[i]);
+      if (found.length) { fix.push(row); fixNums.push(t.nums[i]); problems.push(found); badFields.push([...bad]); } else { ready.push(row); readyNums.push(t.nums[i]); }
+    });
+    const used = new Set(F.map(f => f.source ?? f.name));
+    return { fields: F.map(f => f.name), ready, readyNums, fix, fixNums, problems, badFields, reasons: [...reasons].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)), unused: t.cols.filter(c => !used.has(c)), empty };
+  }
+
+  function nearDuplicates(t, threshold = 0.9, maxRows = 5000) {
+    if (t.rows.length > maxRows) return { pairs: [], skipped: true };
+    const texts = t.rows.map(r => r.map(v => cf(v).replace(/[^a-z0-9]+/g, ' ').trim()).join(' | ')), buckets = new Map(), pairs = [];
+    texts.forEach((x, i) => { const k = [...new Set(x.split(/\s+/).filter(Boolean).map(w => w[0]))].sort().join(''); const b = buckets.get(k); if (b) b.push(i); else buckets.set(k, [i]); });
+    for (const b of buckets.values()) for (let x = 0; x < b.length; x++) for (let y = x + 1; y < b.length; y++) {
+      const A = texts[b[x]], B = texts[b[y]], r = A === B ? 1 : couldReach(A, B, threshold) ? ratio(A, B) : 0;
+      if (r >= threshold) pairs.push({ a: t.nums[b[x]], b: t.nums[b[y]], score: Math.round(r * 1000) / 1000, ta: t.rows[b[x]].filter(Boolean).join(' | '), tb: t.rows[b[y]].filter(Boolean).join(' | ') });
+    }
+    return { pairs: pairs.sort((p, q) => q.score - p.score || p.a - q.a), skipped: false };
+  }
+  const csvCell = v => /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  const toCsv = (head, rows, bom = false) => (bom ? '\ufeff' : '') + [head, ...rows].map(r => r.length === 1 && String(r[0]) === '' ? '""' : r.map(v => csvCell(String(v))).join(',')).join('\n') + '\n';
+
+  return { VERSION, load, profile, defaultSteps, clean, STEPS, TYPES, DIMS, DIM_LABEL, suggestMapping, prepare, nearDuplicates, groupSimilar, count, toCsv, strip, LoadError,
+    _t: { cleanNumber, readDate, strftime, dateOrder, repairEncoding, fingerprint, titleCase, splitName, splitCity, formatPhone, formatState, ratio, infer, isAmbiguousDate } };
+})();
+
+/* The sign-off report: one HTML file with its own styles and no scripts. */
+function buildReport({ file, before, after, clean, prep, target, near }) {
+  const e = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const n = x => Number(x).toLocaleString('en-US'), when = new Date().toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' });
+  const table = (head, rows) => rows.length ? `<div class="wrap"><table><thead><tr>${head.map(h => `<th scope="col">${e(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+  const rowsIn = file.rows, gone = clean.removed.length;
+  const verdict = prep ? (prep.fix.length ? `${n(prep.ready.length)} of ${n(rowsIn)} rows are ready to load. ${n(prep.fix.length)} need a fix first.` : `All ${n(prep.ready.length)} remaining rows are ready to load.`) : `Quality went from ${before.grade} (${Math.round(before.score)}) to ${after.grade} (${Math.round(after.score)}).`;
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Migration report: ${e(file.name)}</title>
+<style>:root{color-scheme:light}*{box-sizing:border-box}body{margin:0 auto;max-width:960px;padding:40px 24px;font:16px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;color:#203040;background:#fff}h1{font-size:34px;line-height:1.1;letter-spacing:-.035em;margin:0 0 8px}h2{font-size:21px;letter-spacing:-.02em;margin:36px 0 8px}p{margin:0 0 10px}.muted{color:#5a6b7a}.lead{font-size:20px;font-weight:700;background:#dff3fa;color:#0a5f78;border-radius:18px;padding:18px 20px;margin:22px 0}.wrap{overflow-x:auto;border:1px solid #e3e7ec;border-radius:14px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 12px;border-bottom:1px solid #eef1f4;vertical-align:top;overflow-wrap:anywhere}th{background:#f4f5f7;white-space:nowrap}tr:last-child td{border-bottom:0}.sign{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:20px}.sign div{border-bottom:1px solid #203040;height:52px;display:flex;align-items:end;color:#5a6b7a;font-size:14px}@media print{body{padding:0}h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body>
+<h1>Migration report</h1><p class="muted">${e(file.name)}${file.sheet ? `, sheet ${e(file.sheet)}` : ''}. ${e(when)}. Made with Spreadsheet Cleaner ${SC.VERSION}. The original file was not changed.</p>
+<p class="lead">${e(verdict)}</p>
+<h2>Row count check</h2>${prep ? table(['Rows in the file', 'Ready to load', 'To fix', 'Duplicates removed', 'Adds up'], [[n(rowsIn), n(prep.ready.length), n(prep.fix.length), n(gone), prep.ready.length + prep.fix.length + gone === rowsIn ? 'Yes' : 'No']]) : table(['Rows in the file', 'Rows after cleaning', 'Duplicates removed', 'Adds up'], [[n(rowsIn), n(clean.table.rows.length), n(gone), clean.table.rows.length + gone === rowsIn ? 'Yes' : 'No']])}
+${prep && prep.reasons.length ? `<h2>Why rows need a fix</h2>${table(['Problem', 'Rows'], prep.reasons.map(r => [r[0], n(r[1])]))}` : ''}
+<h2>Quality score</h2>${table(['Check', 'Before', 'After'], [['Overall', `${before.grade} (${before.score})`, `${after.grade} (${after.score})`], ...SC.DIMS.map(d => [SC.DIM_LABEL[d], before.scores[d], after.scores[d]])])}
+<h2>What was changed</h2>${table(['Where', 'What was done', 'Changes', 'Example'], clean.records.map(r => [r.column || 'Whole table', r.detail, n(r.changed), r.samples && r.samples[0] ? `${r.samples[0][0] || '(blank)'} -> ${r.samples[0][1] || '(blank)'}` : ''])) || '<p>Nothing was changed.</p>'}
+${prep ? `<h2>How columns were matched</h2>${table(['Target field', 'Source column', 'Rules'], target.fields.map(f => [f.name, f.source || (f.default ? 'Fixed value' : 'Left empty'), [f.required && 'required', f.unique && 'no repeats', f.type && f.type !== 'text' && f.type, f.max_length && `up to ${f.max_length} characters`, f.allowed && f.allowed.length && `one of ${f.allowed.join(', ')}`, f.pattern && `pattern ${f.pattern}`, f.default && `default ${f.default}`].filter(Boolean).join('; ')]))}${prep.unused.length ? `<p class="muted" style="margin-top:8px">Columns not loaded: ${e(prep.unused.join(', '))}.</p>` : ''}` : ''}
+<h2>Still open</h2>${table(['Severity', 'Finding', 'Examples'], after.issues.filter(i => i.severity !== 'info').map(i => [i.severity === 'error' ? 'Problem' : 'Check', i.title, i.samples.slice(0, 3).join(', ')])) || '<p>No open findings.</p>'}
+${near && near.pairs.length ? `<h2>Rows that look almost the same</h2>${table(['Row', 'Row', 'Alike'], near.pairs.slice(0, 50).map(p => [`${p.a}: ${p.ta}`, `${p.b}: ${p.tb}`, `${Math.round(p.score * 100)}%`]))}` : ''}
+<h2>Sign-off</h2><div class="sign"><div>Name</div><div>Date</div></div></body></html>`;
+}
+
+/* The app's working state and every heavy operation. Runs in a Web Worker when
+   the browser allows one, so a big file never freezes the page. */
+const Core = (() => {
+  'use strict';
+  let raw = null, before = null, done = null, prep = null, target = null, bytes = null, fileName = '';
+
+  const columnValues = (t, name) => { const j = t.cols.indexOf(name); return j < 0 ? [] : t.rows.map(r => r[j]); };
+  const meta = () => ({ name: fileName, sheet: raw.sheet, sheets: raw.sheets, header: raw.header, rows: raw.rows.length, cols: raw.cols, blank: raw.blank });
+
+  /* Which rows a finding is about, so "Show rows" can filter the table. */
+  function rowsFor(t, issue) {
+    const T = SC._t, j = issue.column ? t.cols.indexOf(issue.column) : -1, vals = j < 0 ? [] : t.rows.map(r => r[j]);
+    const where = f => t.rows.map((r, i) => i).filter(i => vals[i] !== '' && f(vals[i], i));
+    const repeated = keys => { const c = SC.count(keys.filter(Boolean)); return keys.map((k, i) => i).filter(i => keys[i] && c.get(keys[i]) > 1); };
+    const type = () => T.infer(vals.map(SC.strip).filter(Boolean));
+    switch (issue.code) {
+      case 'missing': return t.rows.map((_, i) => i).filter(i => vals[i] === '');
+      case 'placeholder': { const s = new Set(['na', 'n/a', 'null', 'none', 'nil', '-', '--', '?', '.']); return t.rows.map((r, i) => i).filter(i => t.rows[i].some(v => s.has(SC.strip(v).toLowerCase()))); }
+      case 'wrong_type': { const bad = new Set(type().violations); return where(v => bad.has(SC.strip(v))); }
+      case 'casing': { const g = SC.count([...new Set(vals.map(SC.strip))].map(v => v.toLowerCase())); return where(v => g.get(SC.strip(v).toLowerCase()) > 1); }
+      case 'similar_values': { const all = new Set([...Object.keys(issue.fix.map), ...Object.values(issue.fix.map)]); return where(v => all.has(SC.strip(v))); }
+      case 'whitespace': return where(v => v !== SC.strip(v) || v.includes('  '));
+      case 'broken_encoding': return where(v => T.repairEncoding(v) !== v);
+      case 'ambiguous_dates': return where(T.isAmbiguousDate);
+      case 'rounded_numbers': return where(v => /^-?\d(\.\d+)?e\+\d+$/i.test(SC.strip(v)));
+      case 'lost_zeros': return where(v => /^\d+$/.test(v) && v.length < issue.fix.width);
+      case 'duplicate_key': return repeated(vals.map(v => SC.strip(v).toLowerCase()));
+      case 'duplicate_rows': return repeated(t.rows.map(r => r.join('\u0001')));
+      default: return j < 0 ? [] : where(() => true);
+    }
+  }
+
+  function fillAuto(cols) {
+    const open = target.fields.filter(f => f.auto !== false), taken = new Set(target.fields.filter(f => f.auto === false).map(f => f.source));
+    const m = SC.suggestMapping(open.map(f => f.name), cols.filter(c => !taken.has(c)));
+    open.forEach((f, i) => { f.source = m[i].source; f.reason = m[i].source ? m[i].reason : ''; });
+  }
+
+  const ops = {
+    async open({ data, name, sheet, headerRow }) {
+      if (data) { bytes = new Uint8Array(data); fileName = name; }
+      const t = await SC.load(bytes, fileName, { sheet, headerRow });
+      if (!t.rows.length) throw new SC.LoadError('No rows were found under the column names. Check the sheet and the header row.');
+      raw = t; before = SC.profile(raw); done = prep = null;
+      return { file: meta(), before, safe: SC.defaultSteps(before) };
+    },
+    async fields({ data, name }) {
+      const t = await SC.load(new Uint8Array(data), name);
+      return t.cols.filter(c => !c.startsWith('(unnamed column'));
+    },
+    async crosswalk({ data, name }) {
+      const t = await SC.load(new Uint8Array(data), name), low = t.cols.map(c => c.toLowerCase());
+      if (t.cols.length < 2) throw new SC.LoadError('A value list needs two columns: from and to.');
+      const a = Math.max(0, low.indexOf('from')), b = low.includes('to') ? low.indexOf('to') : 1;
+      return t.rows.filter(r => r[a] && r[b]).map(r => [r[a], r[b]]);
+    },
+    run({ steps, target: tg }) {
+      done = SC.clean(raw, steps); target = tg; prep = null;
+      const after = SC.profile(done.table), out = {
+        after, records: done.records.map(({ removed, ...r }) => r), changes: done.changes, cellCount: done.cells.length, removed: done.removed.length, cols: done.table.cols, rows: done.table.rows.length,
+      };
+      if (target) {
+        fillAuto(done.table.cols);
+        prep = SC.prepare(done.table, target);
+        out.target = {
+          fields: target.fields.map((f, k) => {
+            const j = done.table.cols.indexOf(f.source), bad = prep.badFields.filter(b => b.includes(k)).length; let loose = [];
+            if (j >= 0 && f.allowed && f.allowed.length) loose = [...SC.count(done.table.rows.map(r => SC.strip(r[j])).filter(Boolean))].filter(([v]) => !f.allowed.includes(v)).sort((a, b) => b[1] - a[1]).slice(0, 60);
+            return { source: f.source, reason: f.reason, bad, loose };
+          }),
+          ready: prep.ready.length, fix: prep.fix.length, reasons: prep.reasons, unused: prep.unused, empty: prep.empty,
+        };
+      }
+      return out;
+    },
+    page({ view, offset, limit, issue, reason }) {
+      let cols, rows, nums, marks = [], keep = null;
+      if (view === 'original') { ({ cols, rows, nums } = raw); }
+      else if (view === 'ready' && prep) { cols = prep.fields; rows = prep.ready; nums = prep.readyNums; }
+      else if (view === 'fix' && prep) { cols = prep.fields; rows = prep.fix; nums = prep.fixNums; if (reason) keep = rows.map((_, i) => i).filter(i => prep.problems[i].some(p => p.split(':')[0] === reason)); }
+      else { ({ cols, rows, nums } = done.table); if (issue) keep = rowsFor(done.table, issue); }
+      const total = keep ? keep.length : rows.length, at = (keep || rows.map((_, i) => i)).slice(offset, offset + limit);
+      if (view === 'cleaned') {
+        const near = new Set(at.map(i => nums[i])), first = new Map();
+        for (const [r, c, b] of done.cells) if (near.has(r)) { const k = r + '\u0001' + c; if (!first.has(k)) first.set(k, b); }
+        marks = at.map(i => cols.map((c, j) => { const b = first.get(nums[i] + '\u0001' + c); return b !== undefined && b !== rows[i][j] ? b : null; }));
+      }
+      return { cols, rows: at.map(i => rows[i]), nums: at.map(i => nums[i]), marks, total, offset,
+        bad: view === 'fix' ? at.map(i => prep.badFields[i]) : null, notes: view === 'fix' ? at.map(i => prep.problems[i]) : null };
+    },
+    column({ name }) {
+      const vals = columnValues(done.table, name), present = vals.map(SC.strip).filter(Boolean), counts = SC.count(present), same = {};
+      for (const g of SC.groupSimilar(present)) for (const v of g.values) same[v] = g.canonical;
+      return { total: vals.length, blank: vals.length - present.length, distinct: counts.size,
+        values: [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 500).map(([v, n]) => [v, n, same[v] || v]) };
+    },
+    near() { return SC.nearDuplicates(done.table); },
+    export({ what, format, steps, near }) {
+      const stem = fileName.replace(/\.[^.]+$/, ''), t = done.table, book = (name, head, rows, mark) => ({ name: `${stem}_${name}.${format}`, data: format === 'xlsx' ? XLSXLite.write([{ name: name.replace(/_/g, ' '), head, rows, mark }]) : SC.toCsv(head, rows, name !== 'load_ready' && name !== 'cleaned') });
+      if (what === 'ready') return book('load_ready', prep.fields, prep.ready);
+      if (what === 'cleaned') return book('cleaned', t.cols, t.rows);
+      if (what === 'fix') { const mark = new Set(); prep.badFields.forEach((b, i) => b.forEach(k => mark.add(`${i}:${k + 2}`))); return book('rows_to_fix', ['source_row', 'problems', ...prep.fields], prep.fix.map((r, i) => [prep.fixNums[i], prep.problems[i].join('; '), ...r]), mark); }
+      if (what === 'log') return book('change_log', ['source_row', 'column_name', 'before', 'after', 'step'], [...done.cells, ...done.removed.map(r => [r.row, '(whole row)', r.values.join(' | '), `removed, duplicate of row ${r.kept}`, 'dedupe_rows'])]);
+      if (what === 'setup') return { name: `${stem}_setup.json`, data: JSON.stringify(setup(steps), null, 2) + '\n' };
+      if (what === 'report') return { name: `${stem}_report.html`, data: buildReport({ file: meta(), before, after: SC.profile(t), clean: done, prep, target, near }) };
+      throw new Error('Unknown export.');
+    },
+  };
+  /* One file that the Python app reads as both its recipe and its target schema. */
+  function setup(steps) {
+    const out = { version: 1, app: `Spreadsheet Cleaner ${SC.VERSION}`, steps };
+    if (target) {
+      out.target = target.target || 'Target system';
+      out.fields = target.fields.map(f => {
+        const o = { name: f.name, source: f.source || '' };
+        for (const k of ['type', 'required', 'unique', 'max_length', 'min', 'max', 'allowed', 'pattern', 'default', 'map']) { const v = f[k]; if (v === undefined || v === null || v === '' || v === false || (k === 'type' && v === 'text') || (typeof v === 'object' && !Object.keys(v).length)) continue; o[k] = ['max_length', 'min', 'max'].includes(k) ? +v : v; }
+        return o;
+      });
+      out.settings = { extra_columns: 'ignore' };
+    }
+    return out;
+  }
+  return { call: async (op, args) => ops[op](args || {}) };
+})();
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+  self.onmessage = async e => {
+    const { id, op, args } = e.data;
+    try { self.postMessage({ id, ok: await Core.call(op, args) }); } catch (err) { self.postMessage({ id, err: err && err.message ? err.message : String(err), known: err instanceof SC.LoadError }); }
+  };
+}
+</script>
+<script type="application/json" id="sample">{"csv": "Client contact export\n\"Prepared for migration, made-up data\"\n\nClient ID,Contact Name,Company,E-mail,Home Phone,City State Zip,Zip,Status Cd,Signup,Balance,Old Notes\nC-1001,\"Hollis, Dana M\",Bluefern Supply Co.,dana.hollis@example.com,(856) 555-0101,\"Camden, NJ 08102\",8102,A,03/14/2021,\"$1,250.00\",Prefers email\nC-1002,Marcus Tillery,Bluefern Supply Co,MARCUS.TILLERY@EXAMPLE.COM,856.555.0102,\"Vineland, New Jersey 08360\",8360,A,2021-04-02,980.5,\nC-1003,Priya Venn,Northgate Dental,priya.venn@example.com,856-555-0103 x12,Trenton NJ 08608,8608,I,4/28/2021,$0.00,N/A\nC-1004,Sof\u00c3\u00ada Ibarra,Northgate  Dental,sofia.ibarra@example.com,8565550104,\"Newark, NJ 07102\",7102,A,05/17/2021,\"2,300\",Second office\nC-1005,Owen Petrakis Jr.,Harbor & Vale LLC,owen.p@example.com,+1 856 555 0105,\"Wilmington, DE 19801\",19801,P,\"June 3, 2021\",415.25,\nC-1006,Lena Okafor,HARBOR & VALE LLC,lena.okafor@example,856 555 0106,\"Dover, Delaware 19901\",19901,A,2021-06-21,$88.10,-\nC-1007,Tobias Reyn,Vale & Harbor LLC,tobias.reyn@example.com,555-0107,\"Philadelphia, PA 19103\",19103,a,07/08/2021,\"1,040.00\",\nC-1008,Amara de la Cruz,Cedar Loop Clinic,amara.dlc@example.com,(856) 555-0108,\"Cherry Hill, NJ 08002\",8002,A,07/30/2021,\"$3,412.75\",VIP\nC-1009,Dana Hollis,Bluefern Supply Co.,Dana.Hollis@example.com,,\"Camden, NJ 08102\",8102,A,03/14/2021,,Duplicate of 1001?\nC-1010,Grant Whitlow,Cedar Loop Clinc,grant.whitlow@example.com,856-555-0110,\"Glassboro, NJ 08028\",8028,I,08/19/2021,$560.00,\nC-1011,Ines Carrow,Pinebrook Schools,ines.carrow@example.com,856/555/0111,\"Princeton, N.J. 08540\",8540,A,9/9/2021,720,n/a\nC-1012,Kofi Brandt,Pinebrook Schools\u200b,kofi.brandt@example.com,(856)555-0112,\"Allentown, PA 18101\",18101,X,09/27/2021,\"$1,999.99\",\n,,,,,,,,,,\nC-1013,Maeve Sandoval,Pinebrook School,maeve.sandoval@example.com,856-555-0113,\"Edison, NJ 08817\",8817,A,10/12/2021,$145.00,\nC-1014,Joel Ferrante,Orchard Lane Farms,,856-555-0114,\"Salem, NJ 08079\",8079,A,10/30/2021,(75.00),Credit on file\nC-1015,Ruth Adeyemi,Orchard Lane Farms,ruth.adeyemi@example.com,8565550115,\"Newark, DE 19711\",19711,A,11/15/2021,\"$2,018.40\",\nC-1015,Ruth Adeyemi,Orchard Lane Farms,ruth.adeyemi@example.com,8565550115,\"Newark, DE 19711\",19711,A,11/15/2021,\"$2,018.40\",\nC-1016,Silas Monroe,Cedar Loop Clinic,silas.monroe@example.com,856-555-0116,\"Reading, PA 19601\",19601,I,12/03/2021,$310.00,Moved\nC-1017,Hana Whitcombe,Northgate Dental,hana.whitcombe@example.com,(856) 555-0117,\"Camden, NJ 08103\",8103,A,12/22/2021,$675.30,\nC-1018,Theo O\u00e2\u20ac\u2122Rourke,Harbor & Vale LLC,theo.orourke@example.com,+18565550118,\"Lancaster, PA 17601\",17601,P,2022-01-05,$90.00,\n", "schema": {"target": "CRM Contacts", "key": "External ID", "fields": [{"name": "External ID", "source": "Client ID", "pattern": "C-[0-9]{4}"}, {"name": "First Name", "source": "first_name", "required": true, "max_length": 40}, {"name": "Last Name", "source": "last_name", "required": true, "max_length": 40}, {"name": "Email", "source": "E-mail", "type": "email", "required": true}, {"name": "Phone", "source": "Home Phone", "type": "phone"}, {"name": "Account Name", "source": "Company", "required": true}, {"name": "City", "source": "city"}, {"name": "State", "source": "state", "max_length": 2}, {"name": "Postal Code", "source": "postal_code", "pattern": "[0-9]{5}"}, {"name": "Status", "source": "Status Cd", "map": {"A": "Active", "a": "Active", "I": "Inactive", "P": "Pending"}, "allowed": ["Active", "Inactive", "Pending"]}, {"name": "Start Date", "source": "Signup", "type": "date"}, {"name": "Balance", "source": "Balance", "type": "decimal", "default": "0"}], "settings": {"extra_columns": "ignore"}}}</script>
+<script>{
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = n => Number(n).toLocaleString('en-US'), many = (n, one, more) => `${num(n)} ${n === 1 ? one : more || one + 's'}`;
+const say = t => { $('#live').textContent = ''; setTimeout(() => { $('#live').textContent = t; }, 60); };
+/* "1 value(s) in 'Zip' were" reads better as "1 value in 'Zip' was". */
+const plainly = t => { const one = /^1 /.test(t); t = t.replace(/\b([\d,]+) ([^()\d']*?)\((s|es)\)/g, (m, n, w, s) => `${n} ${w}${n === '1' ? '' : s}`).replace(/\(s\)/g, 's'); return one ? t.replace(/ (are|were|have|hold|reuse) /, (m, v) => ` ${{ are: 'is', were: 'was', have: 'has', hold: 'holds', reuse: 'reuses' }[v]} `).replace('lost their', 'lost its') : t; };
+const PAGE = 100;
+
+// ---- engine calls: a worker when allowed, the page itself when not ----------
+let worker = null, seq = 0; const waiting = new Map();
+try {
+  worker = new Worker(URL.createObjectURL(new Blob([$('#engine').textContent], { type: 'text/javascript' })));
+  worker.onmessage = e => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); if (!w) return; if ('ok' in e.data) w.ok(e.data.ok); else w.no(new Error(e.data.err)); };
+  worker.onerror = e => { e.preventDefault(); worker = null; for (const w of waiting.values()) Core.call(w.op, w.args).then(w.ok, w.no); waiting.clear(); };
+} catch (e) { worker = null; }
+const call = (op, args) => worker ? new Promise((ok, no) => { waiting.set(++seq, { ok, no, op, args }); worker.postMessage({ id: seq, op, args }); }) : Core.call(op, args);
+
+// ---- state -------------------------------------------------------------------
+const S = { file: null, before: null, safe: [], steps: [], target: null, res: null, tab: 'fix', view: 'cleaned', offset: 0, filter: null, page: null, near: null, format: 'csv', error: '', skipped: new Set(), open: new Set() };
+let sid = 0; const withId = s => ({ id: ++sid, s });
+const plain = () => S.steps.map(x => x.s);
+const SAMPLE = JSON.parse($('#sample').textContent);
+
+// ---- what each step is called ------------------------------------------------
+const list = a => a === 'all' || !a ? 'every column' : a.length > 3 ? `${a.slice(0, 2).join(', ')} and ${a.length - 2} more` : a.join(', ');
+const STEP = {
+  split_column: ['Split a column', 'Full names, "City, ST ZIP", or any text around a comma or dash', s => `Split ${list(s.columns)}`],
+  merge_columns: ['Join columns', 'Put two or more columns into one', s => `Join ${list(s.columns)}`],
+  map_values: ['Match values', 'Turn old codes and spellings into the new ones', s => `Match ${many(Object.keys(s.map || {}).length, 'value')} in ${list(s.columns)}`],
+  dedupe_rows: ['Merge repeated records', 'Same email or ID more than once: keep the best row', s => s.keys && s.keys.length ? `Merge rows that share ${s.keys.join(' + ')}` : 'Remove exact copies of rows'],
+  find_replace: ['Find and replace', 'In one column or all of them', s => `Replace "${s.find}" with "${s.replace || ''}" in ${list(s.columns)}`],
+  normalize_dates: ['Fix dates', 'One format, and settle month first or day first', s => `One date format in ${list(s.columns)}${s.day_first ? ', day first' : ''}`],
+  normalize_phone: ['Fix phone numbers', 'One format, extensions kept', s => `One phone format in ${list(s.columns)}`],
+  normalize_state: ['Fix US states', 'New Jersey, N.J. and nj all become NJ', s => `US states as ${s.format === 'name' ? 'names' : 'two letters'} in ${list(s.columns)}`],
+  normalize_case: ['Fix capital letters', 'Title Case, UPPER, lower, or the most common spelling', s => ({ consistent: 'Match capital letters', upper: 'UPPER CASE', lower: 'Lower case', title: 'Title Case' }[s.mode] || 'Match capital letters') + ` in ${list(s.columns)}`],
+  normalize_numbers: ['Fix numbers', 'Take out $ signs and commas', s => `Plain numbers in ${list(s.columns)}`],
+  pad_zeros: ['Put back leading zeros', 'ZIP codes and IDs that lost their 0s', s => `${s.width}-digit codes in ${list(s.columns)}`],
+  fill_down: ['Fill down', 'Blank cells take the value above', s => `Fill down ${list(s.columns)}`],
+  fill_missing: ['Fill blanks', 'With one value you choose', s => `Fill blanks in ${list(s.columns)} with "${s.value}"`],
+  blank_placeholders: ['Clear N/A and dashes', 'Turn text that means "nothing" into real blanks', s => `Clear placeholder text in ${list(s.columns)}`],
+  drop_columns: ['Remove columns', 'Take out what the new system does not need', s => `Remove ${list(s.columns)}`],
+  trim_whitespace: ['Trim spaces', 'Extra spaces at the ends and in the middle', s => `Trim spaces in ${list(s.columns)}`],
+  remove_hidden_characters: ['Remove hidden characters', '', () => 'Remove hidden characters'],
+  fix_encoding: ['Repair broken accents', '', () => 'Repair broken accents and quotes'],
+  drop_empty_columns: ['Remove empty columns', '', () => 'Remove empty columns'],
+};
+const MENU = ['split_column', 'merge_columns', 'map_values', 'dedupe_rows', 'find_replace', 'normalize_dates', 'normalize_phone', 'normalize_state', 'normalize_case', 'normalize_numbers', 'pad_zeros', 'fill_down', 'fill_missing', 'blank_placeholders', 'drop_columns'];
+const FIX_LABEL = { placeholder: 'Make them blank', whitespace: 'Trim spaces', casing: 'Match capitals', duplicate_key: 'Merge them', duplicate_rows: 'Remove copies', empty_column: 'Remove it', similar_values: 'Review and match', hidden_characters: 'Remove them', broken_encoding: 'Repair', lost_zeros: 'Put zeros back', phone_formats: 'Use one format', full_names: 'Split names', date_formats: 'Use one format', ambiguous_dates: 'Set the order' };
+const TYPE = { text: 'Text', integer: 'Whole number', decimal: 'Number', date: 'Date', email: 'Email', phone: 'Phone', boolean: 'Yes or no', categorical: 'Set of values', empty: 'Empty' };
+
+// ---- running -------------------------------------------------------------------
+let turn = 0;
+async function run(note) {
+  const mine = ++turn; document.body.classList.add('busy');
+  try {
+    const res = await call('run', { steps: plain(), target: S.target });
+    if (mine !== turn) return;
+    S.res = res; S.near = null; S.error = '';
+    if (S.target) res.target.fields.forEach((f, i) => { const t = S.target.fields[i]; if (t && t.auto !== false) t.source = f.source; });
+    if (S.filter && S.filter.issue) { const i = res.after.issues.find(x => x.code === S.filter.issue.code && x.column === S.filter.issue.column); S.filter = i ? { ...S.filter, issue: i } : null; }
+    if (S.filter && S.filter.reason && !(res.target && res.target.reasons.some(r => r[0] === S.filter.reason))) S.filter = null;
+    if (!S.target && (S.view === 'ready' || S.view === 'fix')) S.view = 'cleaned';
+    await loadPage(true);
+    if (note) say(note);
+  } catch (e) { if (mine === turn) { S.error = e.message; draw(); } return false; } finally { if (mine === turn) document.body.classList.remove('busy'); }
+  return true;
+}
+async function loadPage(all) {
+  const f = S.filter || {}; S.page = await call('page', { view: S.view, offset: S.offset, limit: PAGE, issue: S.view === 'cleaned' ? f.issue : null, reason: S.view === 'fix' ? f.reason : null });
+  if (S.offset && S.offset >= S.page.total) { S.offset = 0; return loadPage(all); }
+  if (all) draw(); else drawData();
+}
+async function addStep(step, note) {
+  S.steps.push(withId(step)); const ok = await run(note);
+  if (ok === false) { const why = S.error; S.steps.pop(); await run(); S.error = why; draw(); }
+  return ok !== false;
+}
+
+async function openFile(data, name, opts = {}) {
+  S.error = ''; document.body.classList.add('busy');
+  try {
+    const r = await call('open', { data, name, ...opts });
+    Object.assign(S, { file: r.file, before: r.before, safe: r.safe, offset: 0, filter: null, view: 'cleaned', skipped: new Set(), tab: 'fix', open: new Set() });
+    if (!opts.keep) { S.steps = []; S.target = null; }
+    if (S.pending) { applySetup(S.pending); S.pending = null; }
+    document.body.classList.add('on'); await run(); $('#main').focus({ preventScroll: true }); scrollTo(0, 0);
+    say(`${name} is open. ${many(r.file.rows, 'row')}, ${many(r.before.errors + r.before.warnings, 'finding')}.`);
+  } catch (e) { S.error = e.message; if (!S.file) drawStart(); else draw(); } finally { document.body.classList.remove('busy'); }
+}
+async function takeFile(f) {
+  if (/\.json$/i.test(f.name)) { try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.steps)) throw 0; if (S.file) { applySetup(d); return run('Setup loaded.'); } S.pending = d; S.error = ''; return drawStart(); } catch (e) { S.error = 'That is not a setup file from this app.'; return S.file ? draw() : drawStart(); } }
+  return openFile(await f.arrayBuffer(), f.name);
+}
+function applySetup(d) {
+  S.steps = d.steps.filter(s => SC.STEPS[s.type]).map(withId);
+  S.target = Array.isArray(d.fields) ? { target: d.target || 'Target system', fields: d.fields.map(f => { const o = { ...f, source: f.source ?? f.name, auto: false }; if (d.key && f.name === d.key) o.unique = o.required = true; delete o.lookup; delete o.map_file; return o; }) } : null;
+}
+function chooseFile(accept, then) { const i = $('#file'); i.value = ''; i.accept = accept; i.onchange = () => { if (i.files[0]) then(i.files[0]); }; i.click(); }
+
+// ---- start screen --------------------------------------------------------------
+function drawStart() {
+  document.body.classList.remove('on');
+  $('#main').innerHTML = `<div class="start">
+  ${S.error ? `<p class="err" role="alert">${esc(S.error)}</p>` : ''}
+  <div class="intro"><h1>Get a messy spreadsheet ready to load</h1><p class="sub">Open a file and see what would break the import. Fix it, match it to the new system, and download the result. Nothing is uploaded.</p></div>
+  <div class="drop" id="drop"><img src="data:image/webp;base64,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" alt="">
+    <button type="button" class="btn go big" data-act="choose">Choose a spreadsheet</button>
+    <p>or drop a CSV or Excel file here</p>
+    <button type="button" class="btn quiet" data-act="sample">Try it with a sample file</button>
+    ${S.pending ? '<p class="tag ok">Setup loaded. Now open the spreadsheet it is for.</p>' : '<button type="button" class="btn quiet" data-act="setup">Open a saved setup</button>'}
+  </div>
+  <ul class="gets"><li><b>A file that is ready to load</b><span>With the new system's column names, in its order.</span></li><li><b>A list of rows to fix</b><span>Each with its row number and the reason, so you can send it back.</span></li><li><b>A record of every change</b><span>What each cell was, what it became, and a report to sign.</span></li></ul></div>`;
+}
+
+// ---- work screen -----------------------------------------------------------------
+function draw() {
+  if (!S.file) return drawStart();
+  const a = document.activeElement, id = a && a.id, top = $('.side') ? $('.side').scrollTop : 0, r = S.res, b = S.before;
+  const tabs = [['fix', 'Fix'], ['match', 'Match'], ['get', 'Download'], ['data', 'Data']];
+  $('#main').innerHTML = `<div class="work" data-tab="${S.tab}">
+  <div class="head"><h1>${esc(S.file.name)}</h1><span class="meta">${many(S.file.rows, 'row')}, ${many(S.file.cols.length, 'column')}</span>
+  ${S.file.sheets.length > 1 ? `<label class="row"><span class="sr">Sheet</span><select id="sheet" data-ch="sheet" style="width:auto">${S.file.sheets.map(s => `<option${s === S.file.sheet ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : ''}
+  <span class="grade" title="Quality score, before and after"><span>Quality</span> ${b.grade} ${Math.round(b.score)}${r && Math.round(r.after.score) !== Math.round(b.score) ? ` <span>to</span> ${r.after.grade} ${Math.round(r.after.score)}` : ''}</span>
+  <button type="button" class="btn quiet" data-act="home" style="margin-left:auto">Open another file</button></div>
+  <div class="tabs" role="tablist" aria-label="Steps">${tabs.map(([k, l]) => `<button type="button" role="tab" id="tab-${k}" data-tab="${k}" aria-selected="${S.tab === k}" aria-controls="${k === 'data' ? 'data' : 'side'}" tabindex="${S.tab === k ? 0 : -1}">${l}</button>`).join('')}</div>
+  <section class="side" id="side" aria-label="${tabs.find(t => t[0] === S.tab)[1]}">${S.error ? `<p class="err" role="alert"><span>${esc(S.error)}</span></p>` : ''}${r ? { fix: fixTab, match: matchTab, get: getTab, data: () => '' }[S.tab]() : ''}</section>
+  <section class="data" id="data" aria-label="Your data"></section></div>`;
+  drawData(); $('.side').scrollTop = top;
+  if (id && id !== 'file') { const e = document.getElementById(id); if (e) e.focus({ preventScroll: true }); }
+}
+
+const OPEN_CODES = ['header_row', 'blank_rows'];
+function fixTab() {
+  const r = S.res, all = r.after.issues.map((x, i) => ({ ...x, i }));
+  const safe = all.filter(i => i.safe), look = all.filter(i => !i.safe && !OPEN_CODES.includes(i.code) && !S.skipped.has(i.code + '|' + i.column)), info = all.filter(i => OPEN_CODES.includes(i.code)), hidden = all.filter(i => S.skipped.has(i.code + '|' + i.column)).length;
+  const counts = {}; r.records.forEach(x => { (counts[x.at] = counts[x.at] || []).push(x); });
+  return `${safe.length ? `<div><h2>${many(safe.length, 'problem')} with a safe fix</h2></div>
+    <button type="button" class="btn go big wide" id="safe" data-act="safe">Fix ${safe.length === 1 ? 'it' : `all ${safe.length}`}</button>
+    <p class="help">Spaces, date formats, capital letters, and exact copies. You can undo any of them.</p>
+    <details class="fold" data-keep="safe"${S.open.has('safe') ? ' open' : ''}><summary>See what they are</summary><div><ul class="steps">${safe.map(i => `<li><span>${esc(plainly(i.title))}</span><button type="button" class="btn quiet" data-act="show" data-i="${i.i}">Show rows</button></li>`).join('')}</ul></div></details>` : ''}
+  ${look.length ? `<h2>${safe.length ? 'Then decide' : 'Your call'} (${look.length})</h2>${look.map(issueCard).join('')}` : safe.length ? '' : `<div class="card"><span class="tag ok">Clean</span><h3>Nothing left to decide here</h3><p>Next, match the columns to the new system, or download the cleaned file.</p><div class="row"><button type="button" class="btn go" data-tab="match">Match columns</button><button type="button" class="btn" data-tab="get">Download</button></div></div>`}
+  ${hidden ? `<button type="button" class="btn quiet" data-act="unskip">Bring back ${many(hidden, 'skipped finding')}</button>` : ''}
+  <button type="button" class="btn wide" id="add" data-act="menu">Add a cleaning step</button>
+  ${S.steps.length ? `<details class="fold" data-keep="steps"${S.open.has('steps') ? ' open' : ''}><summary>Steps so far (${S.steps.length}), ${many(r.changes, 'change')}</summary><div><ul class="steps">${S.steps.map((x, k) => { const c = counts[k] || [], n = c.reduce((a, b) => a + b.changed, 0); return `<li><span>${esc(STEP[x.s.type][2](x.s))}<small>${n ? many(n, 'change') : 'Nothing to change'}${c.map(y => y.detail).filter(d => /could not|two ways|no match|differing|did not look/.test(d)).map(d => '. ' + esc(plainly(d.replace(/^[^.]*\. /, '')))).join('')}</small></span><button type="button" class="btn quiet" data-act="undo" data-id="${x.id}" aria-label="Undo: ${esc(STEP[x.s.type][2](x.s))}">Undo</button></li>`; }).join('')}</ul></div></details>` : ''}
+  <details class="fold" data-keep="score"${S.open.has('score') ? ' open' : ''}><summary>Quality score: ${r.after.grade} ${Math.round(r.after.score)}</summary><div class="score">${SC.DIMS.map(d => `<div><span>${SC.DIM_LABEL[d]}</span><i style="--w:${r.after.scores[d]}%"></i><b>${Math.round(r.after.scores[d])}</b></div>`).join('')}</div></details>
+  <details class="fold" data-keep="file"${S.open.has('file') ? ' open' : ''}><summary>How the file was read</summary><div>${info.map(i => `<p class="help">${esc(plainly(i.title))}. ${esc(plainly(i.detail))}</p>`).join('')}<label class="f">Row with the column names<input type="number" id="hdr" data-ch="header" min="1" value="${S.file.header}" inputmode="numeric"></label></div></details>`;
+}
+function issueCard(i) {
+  const btn = (act, label, cls = '') => `<button type="button" class="btn ${cls}" data-act="${act}" data-i="${i.i}">${label}</button>`;
+  const main = i.code === 'ambiguous_dates' && i.fix ? btn('monthfirst', 'Month first') + btn('fix', 'Day first') : i.fix ? btn(['similar_values', 'duplicate_key', 'full_names'].includes(i.code) ? 'edit' : 'fix', FIX_LABEL[i.code] || 'Fix', 'go') : '';
+  return `<article class="card"><span class="tag ${i.severity === 'error' ? 'bad' : i.severity === 'info' ? 'plain' : ''}">${i.severity === 'error' ? 'Would break the load' : i.severity === 'info' ? 'Good to know' : 'Check'}</span><h3>${esc(plainly(i.title))}</h3><p>${esc(i.detail)}</p>${i.samples.length ? `<p class="ex">${i.samples.slice(0, 4).map(esc).join('<br>')}</p>` : ''}<div class="row">${main}${i.column || i.code === 'placeholder' ? btn('show', 'Show rows') : ''}${btn('skip', 'Skip', 'quiet')}</div></article>`;
+}
+
+function matchTab() {
+  const T = S.target, r = S.res.target;
+  if (!T) return `<h2>What does the new system expect?</h2><p class="lede">Your columns get matched to its fields.</p>
+    <div class="pick"><button type="button" data-act="template"><b>Open its import template</b><span>A CSV or Excel file with its column names on the first row</span></button><button type="button" data-act="typefields"><b>Type or paste the field names</b><span>One on each line</span></button><button type="button" data-act="samefields"><b>Keep my column names</b><span>Then add rules, such as which ones are required</span></button><button type="button" data-act="setup"><b>Open a saved setup</b><span>From an earlier delivery of the same file</span></button></div>`;
+  const found = r.fields.filter(f => f.source).length, cols = S.res.cols;
+  return `<div><h2>${found} of ${T.fields.length} fields matched</h2></div><p class="lede">${r.fix ? `${many(r.fix, 'row')} would be refused. Open a field's rules to see why.` : 'Check each match, then add the rules the new system has.'}</p>
+  <label class="f">New system<input id="tname" data-ch="tname" value="${esc(T.target)}" maxlength="80"></label>
+  <div class="map">${T.fields.map((f, i) => { const x = r.fields[i], rules = [f.required && 'required', f.unique && 'no repeats', f.type && f.type !== 'text' && TYPE[f.type].toLowerCase(), f.max_length && `up to ${f.max_length} characters`, f.allowed && f.allowed.length && many(f.allowed.length, 'allowed value'), f.pattern && 'pattern', f.default && 'default'].filter(Boolean);
+    return `<div class="fieldrow"><div class="top"><h3>${esc(f.name)}</h3>${x.bad ? `<span class="tag bad">${many(x.bad, 'row')} to fix</span>` : x.source || f.default ? `<span class="tag ok">Ready</span>` : '<span class="tag plain">Empty</span>'}</div>
+    <label class="f"><span class="sr">Column for ${esc(f.name)}</span><select id="src-${i}" data-ch="source" data-k="${i}"><option value="">Leave empty</option>${cols.map(c => `<option${c === x.source ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>${x.reason && f.auto !== false ? `<small>${x.reason === 'same name' ? 'Same name.' : `Suggested, ${esc(x.reason)}. Check it.`}</small>` : ''}</label>
+    <details data-keep="f${i}"${S.open.has('f' + i) ? ' open' : ''}><summary>Rules${rules.length ? ': ' + esc(rules.join(', ')) : ''}</summary><div>${ruleForm(f, i, x)}</div></details></div>`; }).join('')}</div>
+  <div class="row"><button type="button" class="btn" data-act="addfield">Add a field</button><button type="button" class="btn quiet" data-act="cleartarget">Start over</button></div>
+  ${r.unused.length ? `<div class="card"><h3>Columns that will not be loaded</h3><p>${r.unused.map(esc).join(', ')}</p></div>` : ''}
+  <button type="button" class="btn go big wide" data-tab="get">See what is ready</button>`;
+}
+function ruleForm(f, i, x) {
+  const box = (k, l) => `<label class="check"><input type="checkbox" id="${k}-${i}" data-ch="rule" data-k="${i}" data-r="${k}"${f[k] ? ' checked' : ''}>${l}</label>`;
+  const inp = (k, l, t = 'text', extra = '') => `<label class="f">${l}<input type="${t}" id="${k}-${i}" data-ch="rule" data-k="${i}" data-r="${k}" value="${esc(f[k] ?? '')}" ${extra}></label>`;
+  const map = f.map || {}, loose = x.loose, shown = new Set(loose.map(v => v[0]));
+  return `<div>${box('required', 'Required')}${box('unique', 'No repeats')}</div>
+  <div class="grid2"><label class="f">Kind<select id="type-${i}" data-ch="rule" data-k="${i}" data-r="type">${SC.TYPES.map(t => `<option value="${t}"${(f.type || 'text') === t ? ' selected' : ''}>${TYPE[t]}</option>`).join('')}</select></label>${inp('max_length', 'Longest length', 'number', 'min="1" inputmode="numeric"')}</div>
+  <label class="f">Allowed values<small>Separate with commas</small><input id="allowed-${i}" data-ch="rule" data-k="${i}" data-r="allowed" value="${esc((f.allowed || []).join(', '))}"></label>
+  ${loose.length ? `<fieldset class="f"><legend>Match your values to theirs</legend><div class="vals">${loose.map(([v, n], j) => `<div><span>${esc(v)} <small>${many(n, 'row')}</small></span><select id="m-${i}-${j}" aria-label="New value for ${esc(v)}" data-ch="mapval" data-k="${i}" data-v="${esc(v)}"><option value="">No match yet</option>${f.allowed.map(a => `<option${map[v] === a ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></div>`).join('')}</div>${loose.some(([v]) => !map[v] && guess(v, f.allowed)) ? `<button type="button" class="btn" data-act="guess" data-k="${i}">Fill in the likely matches</button>` : ''}</fieldset>` : ''}
+  <details data-keep="more${i}"${S.open.has('more' + i) ? ' open' : ''}><summary>More rules</summary><div><div class="grid2">${inp('min', 'Smallest number', 'number', 'step="any"')}${inp('max', 'Largest number', 'number', 'step="any"')}</div>${inp('default', 'Use this when blank')}${inp('pattern', 'Pattern (regular expression)', 'text', 'autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="C-[0-9]{4}"')}</div></details>
+  <button type="button" class="btn quiet" data-act="dropfield" data-k="${i}">Remove this field</button>`;
+}
+function guess(v, allowed) { const a = v.toLowerCase(), same = allowed.filter(x => x.toLowerCase() === a); if (same.length) return same[0]; const start = allowed.filter(x => x.toLowerCase().startsWith(a)); return start.length === 1 ? start[0] : ''; }
+
+function getTab() {
+  const r = S.res, t = r.target, seg = `<div class="row"><span id="fmt">File type</span><span class="seg" role="group" aria-labelledby="fmt">${['csv', 'xlsx'].map(f => `<button type="button" id="fmt-${f}" data-act="format" data-f="${f}" aria-pressed="${S.format === f}">${f === 'csv' ? 'CSV' : 'Excel'}</button>`).join('')}</span></div>`;
+  const dl = (what, name, sub, ext) => `<button type="button" id="dl-${what}" data-act="save" data-w="${what}"><span><b>${name}</b><span>${sub}</span></span><i>${ext}</i></button>`, ext = S.format === 'csv' ? 'CSV' : 'Excel';
+  const sum = t ? t.ready + t.fix : r.rows, ok = sum + r.removed === S.file.rows;
+  const near = S.near ? (S.near.skipped ? '<p class="help">This check stops at 5,000 rows. Filter the file and check it in parts.</p>' : S.near.pairs.length ? `<ul class="steps">${S.near.pairs.slice(0, 30).map(p => `<li style="grid-template-columns:1fr"><span><b>Row ${p.a} and row ${p.b}</b>, ${Math.round(p.score * 100)}% alike<small>${esc(p.ta)}</small><small>${esc(p.tb)}</small></span></li>`).join('')}</ul>` : '<p class="help">No rows look almost the same.</p>') : '<button type="button" class="btn" id="near" data-act="near">Look for them</button>';
+  return `${t ? `<h2>${t.fix ? `${num(t.ready)} of ${many(sum, 'row')} ready` : t.ready ? 'Every row is ready to load' : 'No rows to load'}</h2>
+    <div class="tally"><div><b>${num(t.ready)}</b><span>ready to load</span></div><div><b>${num(t.fix)}</b><span>to fix</span></div><div><b>${num(r.removed)}</b><span>copies removed</span></div></div>`
+    : `<h2>Your cleaned file</h2><p class="lede">${many(r.changes, 'change')} made. <button type="button" class="btn quiet" style="padding:0" data-tab="match">Match it to a new system</button> to also split out the rows it would refuse.</p>`}
+  <p class="help">Row check: ${num(S.file.rows)} in the file = ${t ? `${num(t.ready)} ready + ${num(t.fix)} to fix` : `${num(r.rows)} cleaned`} + ${num(r.removed)} copies removed. ${ok ? 'It adds up.' : 'It does not add up. Please report this.'}</p>
+  ${seg}<div class="dl">${t ? `<button type="button" class="btn go big wide" id="dl-ready" data-act="save" data-w="ready"${t.ready ? '' : ' disabled'}>Download the load-ready file</button>${t.fix ? dl('fix', 'Rows to fix', 'Row numbers and reasons, to send back', ext) : ''}` : `<button type="button" class="btn go big wide" id="dl-cleaned" data-act="save" data-w="cleaned">Download the cleaned file</button>`}
+  ${dl('report', 'Report to sign off', 'Before and after, changes, and open problems', 'HTML')}${r.cellCount || r.removed ? dl('log', 'Change log', `${many(r.cellCount, 'cell')} before and after`, ext) : ''}${dl('setup', 'Setup for next time', 'Repeats these choices here or in the Python app', 'JSON')}${t ? dl('cleaned', 'Cleaned file', 'With your own column names', ext) : ''}</div>
+  ${t && t.reasons.length ? `<div class="card"><h3>Why rows need a fix</h3><ul class="steps">${t.reasons.slice(0, 12).map(x => `<li><span>${esc(x[0])}<small>${many(x[1], 'row')}</small></span><button type="button" class="btn quiet" data-act="reason" data-r="${esc(x[0])}">Show</button></li>`).join('')}</ul></div>` : ''}
+  <div class="card"><h3>Rows that look almost the same</h3>${S.near ? '' : '<p>The same person typed in twice, with a small difference.</p>'}${near}</div>`;
+}
+
+function drawData() {
+  const el = $('#data'), p = S.page; if (!el || !p) return;
+  const keep = $('.grid', el), left = keep ? keep.scrollLeft : 0, t = S.target, types = {}; S.res.after.columns.forEach(c => { types[c.name] = c; });
+  const views = [['cleaned', 'Cleaned'], ['original', 'Original'], ...(t ? [['ready', 'Ready'], ['fix', 'To fix']] : [])], f = S.filter, active = f && ((S.view === 'cleaned' && f.issue) || (S.view === 'fix' && f.reason));
+  const edited = S.view === 'cleaned' && p.marks.some(r => r.some(x => x !== null)), end = Math.min(p.offset + p.rows.length, p.total);
+  el.innerHTML = `<div class="tools"><span class="seg" role="group" aria-label="Which rows">${views.map(([k, l]) => `<button type="button" id="v-${k}" data-act="view" data-v="${k}" aria-pressed="${S.view === k}">${l}</button>`).join('')}</span>
+  ${active ? `<span class="what">Showing ${many(p.total, 'row')}: ${esc(f.reason || plainly(f.issue.title))}</span><button type="button" class="btn quiet" data-act="clearfilter">Show all</button>` : edited ? '<span class="legend">Changed. Point at a cell to see what it was.</span>' : S.view === 'fix' && p.total ? '<span class="legend bad">What to fix</span>' : ''}</div>
+  <div class="grid" tabindex="0" role="region" aria-label="Table, ${many(p.total, 'row')}">${p.total ? `<table><thead><tr><th scope="col" class="no"><span>Row</span></th>${p.notes ? '<th scope="col"><span>What to fix</span></th>' : ''}${p.cols.map((c, j) => S.view === 'cleaned' ? `<th scope="col"><button type="button" data-act="col" data-c="${esc(c)}" title="Work on this column">${esc(c)}<small>${types[c] ? `${TYPE[types[c].type]}${types[c].missing ? `, ${num(types[c].missing)} blank` : ''}` : ''}</small></button></th>` : `<th scope="col"><span>${esc(c)}</span></th>`).join('')}</tr></thead><tbody>
+  ${p.rows.map((r, i) => `<tr><th scope="row" class="no">${p.nums[i]}</th>${p.notes ? `<td class="why">${p.notes[i].map(esc).join('<br>')}</td>` : ''}${r.map((v, j) => { const m = p.marks[i] ? p.marks[i][j] : null, bad = p.bad && p.bad[i].includes(j); return m !== null && m !== undefined ? `<td class="ch" title="Was: ${esc(m === '' ? '(blank)' : m)}">${esc(v)}</td>` : `<td${bad ? ' class="bd"' : ''}${v.length > 34 ? ` title="${esc(v)}"` : ''}>${esc(v)}</td>`; }).join('')}</tr>`).join('')}</tbody></table>` : `<p style="padding:24px 16px" class="help">${S.view === 'fix' ? 'No rows need a fix.' : S.view === 'ready' ? 'No rows are ready yet. Look under To fix for the reasons.' : 'No rows to show.'}</p>`}</div>
+  <div class="pager">${p.total > PAGE ? `<button type="button" class="btn" id="prev" data-act="prev"${p.offset ? '' : ' disabled'}>Back</button><button type="button" class="btn" id="next" data-act="next"${end < p.total ? '' : ' disabled'}>Next</button>` : ''}<span>${p.total ? `Rows ${num(p.offset + 1)} to ${num(end)} of ${num(p.total)}. Row numbers match your original file.` : ''}</span></div>`;
+  if (left) $('.grid', el).scrollLeft = left;
+}
+
+// ---- dialogs ---------------------------------------------------------------------
+function dialog(title, body, ok, onOk) {
+  $$('dialog').forEach(d => d.remove());
+  const d = document.createElement('dialog'), back = document.activeElement && document.activeElement.id; d.setAttribute('aria-labelledby', 'dh');
+  d.innerHTML = `<form class="dlg" method="dialog"><header><h2 id="dh">${esc(title)}</h2><button type="button" class="icon" data-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button></header><div class="body">${body}</div>${ok ? `<footer><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn go">${ok}</button></footer>` : ''}</form>`;
+  document.body.append(d); d.showModal();
+  d.addEventListener('close', () => { d.remove(); const e = back && document.getElementById(back); if (e) e.focus({ preventScroll: true }); });
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+  $('form', d).addEventListener('submit', async e => { e.preventDefault(); const why = await onOk($('form', d)); if (why) { let p = $('.err', d); if (!p) { p = document.createElement('p'); p.className = 'err'; p.setAttribute('role', 'alert'); $('.body', d).prepend(p); } p.textContent = why; p.scrollIntoView({ block: 'nearest' }); } else d.close(); });
+  return d;
+}
+const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
+const colPick = (name, label, on, cols = S.res.cols) => `<label class="f">${label}<select name="${name}">${cols.map(c => opt(c, c, c === on)).join('')}</select></label>`;
+const colMany = (label, on = []) => `<fieldset class="f"><legend>${label}</legend><div class="cols">${S.res.cols.map(c => `<label class="check"><input type="checkbox" name="cols" value="${esc(c)}"${on.includes(c) ? ' checked' : ''}>${esc(c)}</label>`).join('')}</div></fieldset>`;
+const sel = (name, label, opts, on) => `<label class="f">${label}<select name="${name}">${opts.map(([v, l]) => opt(v, l, v === on)).join('')}</select></label>`;
+const txt = (name, label, v = '', help = '', extra = '') => `<label class="f">${label}${help ? `<small>${help}</small>` : ''}<input name="${name}" value="${esc(v)}" autocapitalize="off" autocomplete="off" ${extra}></label>`;
+const box = (name, label, on) => `<label class="check"><input type="checkbox" name="${name}"${on ? ' checked' : ''}>${label}</label>`;
+const many1 = f => [...f].filter(i => i.name === 'cols' && i.checked).map(i => i.value);
+const byType = (...t) => S.res.after.columns.filter(c => t.includes(c.type)).map(c => c.name);
+
+const FORMS = {
+  split_column: { body: (c, s = {}) => `${colPick('col', 'Column', c)}${sel('mode', 'What is in it', [['full_name', 'A full name: first, middle, last, suffix'], ['city_state_zip', 'City, state and ZIP'], ['delimiter', 'Parts with something between them']], s.mode || 'full_name')}<div data-when="delimiter" class="f">${txt('delimiter', 'Split at', ',', 'A comma, dash, space, or any text')}${txt('into', 'Names for the new columns', '', 'Separate with commas. The last one gets everything left over.')}</div>${box('keep', 'Keep the original column', true)}`,
+    read: f => { const mode = f.mode.value, step = { type: 'split_column', columns: [f.col.value], mode, keep_original: f.keep.checked }; if (mode === 'delimiter') { step.delimiter = f.delimiter.value; step.into = f.into.value.split(',').map(x => x.trim()).filter(Boolean); if (!step.delimiter) return 'Say what to split at.'; if (step.into.length < 2) return 'Name at least two new columns.'; } return step; } },
+  merge_columns: { body: c => `${colMany('Columns to join, in table order', c ? [c] : [])}${txt('sep', 'Put between them', ' ', 'A space, a comma and space, or nothing')}${txt('into', 'Name for the new column', '')}${box('keep', 'Keep the original columns', true)}`,
+    read: f => { const columns = many1(f); if (columns.length < 2) return 'Pick at least two columns.'; if (!f.into.value.trim()) return 'Name the new column.'; return { type: 'merge_columns', columns, separator: f.sep.value, into: f.into.value.trim(), keep_original: f.keep.checked }; } },
+  dedupe_rows: { body: (c, s = {}) => `${colMany('Rows are the same record when these match', s.keys || (c ? [c] : byType('email').slice(0, 1)))}<p class="help">Pick none to remove only exact copies.</p>${sel('keep', 'Keep', [['most_complete', 'The row with the most filled in'], ['first', 'The first one'], ['last', 'The last one']], s.keep || 'most_complete')}${box('merge', 'Fill its blanks from the rows being removed', s.merge !== false)}<p class="help">Removed rows are listed in the change log.</p>`,
+    read: f => { const keys = many1(f); return keys.length ? { type: 'dedupe_rows', columns: 'all', keys, keep: f.keep.value, merge: f.merge.checked } : { type: 'dedupe_rows', columns: 'all' }; } },
+  find_replace: { body: c => `${sel('col', 'Where', [['', 'Every column'], ...S.res.cols.map(x => [x, x])], c || '')}${txt('find', 'Find')}${txt('to', 'Replace with', '', 'Leave empty to delete it')}${box('whole', 'Only when it is the whole cell')}${box('mc', 'Match capital letters')}${box('re', 'Find is a pattern (regular expression)')}`,
+    read: f => f.find.value ? { type: 'find_replace', columns: f.col.value ? [f.col.value] : 'all', find: f.find.value, replace: f.to.value, whole_cell: f.whole.checked, match_case: f.mc.checked, regex: f.re.checked } : 'Say what to find.' },
+  normalize_dates: { body: c => `${colMany('Columns', c ? [c] : byType('date'))}${sel('fmt', 'Write dates as', [['%Y-%m-%d', '2024-03-31'], ['%m/%d/%Y', '03/31/2024'], ['%d/%m/%Y', '31/03/2024'], ['%d-%b-%Y', '31-Mar-2024'], ['%Y%m%d', '20240331']], '%Y-%m-%d')}${sel('order', '03/04/2024 means', [['', 'March 4 (month first)'], ['d', 'April 3 (day first)'], ['k', 'Not sure, leave those alone']], '')}`,
+    read: f => { const columns = many1(f); if (!columns.length) return 'Pick a column.'; const s = { type: 'normalize_dates', columns, format: f.fmt.value }; if (f.order.value === 'd') s.day_first = true; if (f.order.value === 'k') s.ambiguous = 'keep'; return s; } },
+  normalize_phone: { body: c => `${colMany('Columns', c ? [c] : byType('phone'))}${sel('fmt', 'Write numbers as', [['e164', '+18565550101'], ['national', '(856) 555-0101'], ['digits', '8565550101']], 'e164')}${txt('cc', 'Country code when none is given', '1', '1 is the US and Canada', 'inputmode="numeric"')}`,
+    read: f => { const columns = many1(f); return columns.length ? { type: 'normalize_phone', columns, format: f.fmt.value, country_code: f.cc.value.replace(/\D/g, '') || '1' } : 'Pick a column.'; } },
+  normalize_state: { body: c => `${colPick('col', 'Column', c || S.res.cols.find(x => /state/i.test(x)))}${sel('fmt', 'Write states as', [['code', 'NJ'], ['name', 'New Jersey']], 'code')}`, read: f => ({ type: 'normalize_state', columns: [f.col.value], format: f.fmt.value }) },
+  normalize_case: { body: c => `${colMany('Columns', c ? [c] : [])}${sel('mode', 'Capital letters', [['title', 'Title Case'], ['upper', 'UPPER CASE'], ['lower', 'lower case'], ['consistent', 'The most common spelling of each value']], 'title')}`, read: f => { const columns = many1(f); return columns.length ? { type: 'normalize_case', columns, mode: f.mode.value } : 'Pick a column.'; } },
+  normalize_numbers: { body: c => colMany('Columns', c ? [c] : byType('integer', 'decimal')), read: f => { const columns = many1(f); return columns.length ? { type: 'normalize_numbers', columns } : 'Pick a column.'; } },
+  pad_zeros: { body: c => `${colPick('col', 'Column', c || S.res.cols.find(x => /zip|postal/i.test(x)))}${txt('w', 'How many digits in all', '5', '', 'type="number" min="2" max="30" inputmode="numeric"')}`, read: f => +f.w.value >= 2 && +f.w.value <= 30 ? { type: 'pad_zeros', columns: [f.col.value], width: +f.w.value } : 'Use a number from 2 to 30.' },
+  fill_down: { body: c => `${colMany('Columns', c ? [c] : [])}<p class="help">Use this when a value is written once and the rows below it are blank.</p>`, read: f => { const columns = many1(f); return columns.length ? { type: 'fill_down', columns } : 'Pick a column.'; } },
+  fill_missing: { body: c => `${colPick('col', 'Column', c)}${txt('v', 'Fill blanks with')}`, read: f => f.v.value ? { type: 'fill_missing', columns: [f.col.value], value: f.v.value } : 'Type a value.' },
+  blank_placeholders: { body: c => `${sel('col', 'Where', [['', 'Every column'], ...S.res.cols.map(x => [x, x])], c || '')}<p class="help">Clears N/A, null, none, nil, ?, dashes and dots.</p>${txt('v', 'Clear these too', '', 'Separate with commas, such as TBD, unknown')}`, read: f => { const values = f.v.value.split(',').map(x => x.trim()).filter(Boolean), s = { type: 'blank_placeholders', columns: f.col.value ? [f.col.value] : 'all' }; if (values.length) s.values = values; return s; } },
+  drop_columns: { body: c => colMany('Columns to remove', c ? [c] : []), read: f => { const columns = many1(f); return !columns.length ? 'Pick a column.' : columns.length === S.res.cols.length ? 'Keep at least one column.' : { type: 'drop_columns', columns }; } },
+};
+function stepForm(type, col, preset) {
+  if (type === 'map_values') return valueForm(col || (S.res.after.columns.find(c => c.type === 'categorical') || {}).name || S.res.cols[0], preset);
+  const F = FORMS[type], d = dialog(STEP[type][0], F.body(col, preset), 'Apply', async f => { const s = F.read(f.elements); return typeof s === 'string' ? s : await addStep(s, 'Done.') ? '' : S.error; });
+  const m = $('select[name=mode]', d), w = $('[data-when]', d); if (m && w) { const t = () => { w.hidden = m.value !== w.dataset.when; }; m.onchange = t; t(); }
+}
+async function valueForm(col, preset) {
+  const info = await call('column', { name: col }), map = preset && preset.map || {};
+  const rows = info.values.map(([v, n, same], i) => `<div><span>${esc(v)} <small>${many(n, 'row')}</small></span><input aria-label="New value for ${esc(v)}" data-v="${esc(v)}" value="${esc(map[v] ?? (preset ? same : v))}" autocapitalize="off" autocomplete="off"></div>`).join('');
+  const d = dialog(`Match values in ${col}`, `${preset ? '<p class="help">Values that look alike are filled in with the most common spelling. Change any that are really different.</p>' : `${colPick('col', 'Column', col)}`}<div class="row"><button type="button" class="btn" data-w="in">Open a value list</button><button type="button" class="btn quiet" data-w="out">Save this list</button></div><p class="help">A value list has two columns: from and to. Save this one, send it to whoever knows the codes, and open their answers here.</p><div class="vals" style="max-height:none"><div><b>Now</b><b>Change to</b></div>${rows}</div>${info.distinct > 500 ? `<p class="help">Showing the 500 most common of ${num(info.distinct)}. Use a value list for the rest.</p>` : ''}`, 'Apply', async f => {
+    const m = { ...extra }; $$('[data-v]', f).forEach(i => { if (i.value !== i.dataset.v) m[i.dataset.v] = i.value; else delete m[i.dataset.v]; });
+    if (!Object.keys(m).length) return 'Nothing is different yet. Change a value first.';
+    return await addStep({ type: 'map_values', columns: [col], map: m }, 'Values matched.') ? '' : S.error;
+  });
+  let extra = {};
+  const pick = $('select[name=col]', d); if (pick) pick.onchange = () => valueForm(pick.value);
+  $('[data-w=out]', d).onclick = () => save(`${col.replace(/[^\w-]+/g, '_')}_values.csv`, SC.toCsv(['from', 'to', 'rows'], $$('[data-v]', d).map((i, k) => [i.dataset.v, i.value, info.values[k][1]]), true));
+  $('[data-w=in]', d).onclick = () => chooseFile('.csv,.xlsx,.txt,.tsv', async file => { try { const pairs = await call('crosswalk', { data: await file.arrayBuffer(), name: file.name }); extra = Object.fromEntries(pairs.filter(([a, b]) => a !== b)); const m = new Map(pairs); $$('[data-v]', d).forEach(i => { if (m.has(i.dataset.v)) i.value = m.get(i.dataset.v); }); say(`${pairs.length} values read.`); } catch (e) { say(e.message); } });
+}
+async function columnMenu(col) {
+  const c = S.res.after.columns.find(x => x.name === col), i = await call('column', { name: col });
+  const d = dialog(col, `<p class="help">${TYPE[c.type]}. ${many(i.distinct, 'different value')}, ${num(i.blank)} blank.</p><p class="ex" style="font-size:15px;background:var(--field);border-radius:10px;padding:8px 12px;overflow-wrap:anywhere">${i.values.slice(0, 6).map(([v, n]) => `${esc(v)} (${num(n)})`).join('<br>') || 'No values'}</p><div class="pick">${['map_values', 'split_column', 'find_replace', c.type === 'date' ? 'normalize_dates' : c.type === 'phone' ? 'normalize_phone' : 'normalize_case', 'fill_missing', 'fill_down', 'dedupe_rows', 'drop_columns'].map(t => `<button type="button" data-t="${t}"><b>${STEP[t][0]}</b><span>${STEP[t][1]}</span></button>`).join('')}</div>`);
+  d.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) stepForm(b.dataset.t, col); });
+}
+
+// ---- saving files ------------------------------------------------------------------
+let vault = null; const inClaude = !!(window.claude && window.claude.use);
+if (inClaude) window.claude.use('downloads').then(d => { vault = d; }).catch(() => {});
+async function save(name, data) {
+  if (inClaude) {
+    if (!vault) vault = await window.claude.use('downloads').catch(() => null);
+    if (!vault) { S.error = 'Saving files is not available in this view. Open the page in a browser on a computer.'; return draw(); }
+    try { await vault.save({ filename: name, data }); say(`${name} saved.`); } catch (e) { if (e && e.code === 'declined') return say('Not saved.'); S.error = 'The file could not be saved. Please try again.'; draw(); }
+    return;
+  }
+  const u = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' })), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); say(`${name} saved to your downloads.`);
+}
+
+// ---- actions -------------------------------------------------------------------------
+const setTarget = (name, fields) => { S.target = { target: name, fields: [...new Set(fields.map(f => f.trim()).filter(Boolean))].map(n => ({ name: n, source: '' })) }; S.view = 'cleaned'; return run(`${many(S.target.fields.length, 'field')} added.`); };
+const go = tab => { if (tab !== S.tab && $('.side')) $('.side').scrollTop = 0; S.tab = tab; if (tab === 'get' && S.target && S.res.target.fix && S.view === 'cleaned') { S.view = 'fix'; S.offset = 0; S.filter = null; return loadPage(true); } draw(); if (innerWidth < 1024) scrollTo(0, 0); };
+const showData = () => { if (innerWidth < 1024) { S.tab = 'data'; scrollTo(0, 0); } S.offset = 0; return loadPage(true).then(() => { if (innerWidth < 1024) $('#tab-data').focus({ preventScroll: true }); }); };
+const issue = b => S.res.after.issues[+b.dataset.i];
+const ACT = {
+  choose: () => chooseFile('.csv,.tsv,.txt,.xlsx,.xlsm,.json', takeFile),
+  setup: () => chooseFile('.json', takeFile),
+  home: () => { if (!S.file) return; if (!S.steps.length && !S.target) return leave(); dialog('Open another file?', `<p>Your steps and matches for ${esc(S.file.name)} close with it. Save the setup first if you want them again.</p><button type="button" class="btn" data-act="save" data-w="setup">Save the setup</button>`, 'Open another file', () => { leave(); }); },
+  sample: () => { const T = SAMPLE.schema; return openFile(new TextEncoder().encode(SAMPLE.csv).buffer, 'client_contacts.csv').then(() => { S.target = { target: T.target, fields: T.fields.map(f => { const o = { ...f, source: '' }; delete o.map; if (f.name === T.key) o.required = o.unique = true; return o; }) }; return run(); }); },
+  safe: () => { S.steps.unshift(...S.safe.filter(s => !S.steps.some(x => JSON.stringify(x.s) === JSON.stringify(s))).map(withId)); return run('Safe fixes applied.'); },
+  fix: b => addStep(issue(b).fix, 'Fixed.'),
+  monthfirst: b => { const f = { ...issue(b).fix }; delete f.day_first; return addStep(f, 'Read month first.').then(() => { S.skipped.add('ambiguous_dates|' + f.columns[0]); draw(); }); },
+  edit: b => { const i = issue(b); stepForm(i.fix.type, i.column, i.fix); },
+  show: b => { S.filter = { issue: issue(b) }; S.view = 'cleaned'; return showData(); },
+  reason: b => { S.filter = { reason: b.dataset.r }; S.view = 'fix'; return showData(); },
+  skip: b => { const i = issue(b); S.skipped.add(i.code + '|' + i.column); draw(); say('Skipped.'); },
+  unskip: () => { S.skipped.clear(); draw(); },
+  undo: b => { S.steps = S.steps.filter(x => x.id !== +b.dataset.id); return run('Undone.'); },
+  menu: () => { const d = dialog('Add a cleaning step', `<div class="pick">${MENU.map(t => `<button type="button" data-t="${t}"><b>${STEP[t][0]}</b><span>${STEP[t][1]}</span></button>`).join('')}</div>`); d.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) stepForm(b.dataset.t); }); },
+  col: b => columnMenu(b.dataset.c),
+  view: b => { S.view = b.dataset.v; S.offset = 0; return loadPage(); },
+  clearfilter: () => { S.filter = null; S.offset = 0; return loadPage(); },
+  prev: () => { S.offset = Math.max(0, S.offset - PAGE); return loadPage().then(() => { $('.grid').scrollTop = 0; }); },
+  next: () => { S.offset += PAGE; return loadPage().then(() => { $('.grid').scrollTop = 0; }); },
+  template: () => chooseFile('.csv,.tsv,.txt,.xlsx,.xlsm', async f => { try { await setTarget(f.name.replace(/\.[^.]+$/, ''), await call('fields', { data: await f.arrayBuffer(), name: f.name })); } catch (e) { S.error = e.message; draw(); } }),
+  typefields: () => dialog('Field names in the new system', '<label class="f">One on each line<textarea name="t" rows="9" autocapitalize="off" spellcheck="false"></textarea></label>', 'Match my columns', async f => { const n = f.elements.t.value.split(/[\n\t]+/).map(x => x.trim()).filter(Boolean); if (!n.length) return 'Add at least one field name.'; await setTarget('New system', n); }),
+  samefields: () => setTarget('New system', S.res.cols),
+  addfield: () => dialog('Add a field', txt('n', 'Field name'), 'Add', async f => { const n = f.elements.n.value.trim(); if (!n) return 'Type a name.'; if (S.target.fields.some(x => x.name === n)) return 'That field is already there.'; S.target.fields.push({ name: n, source: '' }); await run('Field added.'); }),
+  dropfield: b => { S.target.fields.splice(+b.dataset.k, 1); S.open.clear(); if (!S.target.fields.length) S.target = null; return run('Field removed.'); },
+  cleartarget: () => { S.target = null; S.open.clear(); return run(); },
+  guess: b => { const k = +b.dataset.k, f = S.target.fields[k]; f.map = { ...f.map }; S.res.target.fields[k].loose.forEach(([v]) => { const g = guess(v, f.allowed); if (g && !f.map[v]) f.map[v] = g; }); return run('Likely matches filled in.'); },
+  format: b => { S.format = b.dataset.f; draw(); },
+  near: async b => { b.disabled = true; b.textContent = 'Looking...'; S.near = await call('near'); draw(); say(S.near.skipped ? 'Too many rows for this check.' : many(S.near.pairs.length, 'pair') + ' found.'); },
+  save: async b => { const f = await call('export', { what: b.dataset.w, format: S.format, steps: plain(), near: S.near }); return save(f.name, f.data); },
+};
+function leave() { Object.assign(S, { file: null, res: null, steps: [], target: null, page: null, error: '', filter: null }); drawStart(); $('#main').focus({ preventScroll: true }); }
+const CH = {
+  sheet: e => openFile(null, S.file.name, { sheet: e.value, keep: true }),
+  header: e => openFile(null, S.file.name, { sheet: S.file.sheet || undefined, headerRow: Math.max(1, +e.value || 1), keep: true }),
+  tname: e => { S.target.target = e.value.trim() || 'New system'; },
+  source: e => { const f = S.target.fields[+e.dataset.k]; f.source = e.value; f.auto = false; return run(); },
+  rule: e => { const f = S.target.fields[+e.dataset.k], k = e.dataset.r, v = e.type === 'checkbox' ? e.checked : e.value; f[k] = k === 'allowed' ? v.split(',').map(x => x.trim()).filter(Boolean) : v; if (k === 'pattern' && v) { try { new RegExp(`^(?:${v})$`); } catch (x) { f[k] = ''; S.error = 'That pattern is not valid. Check the brackets.'; return draw(); } } return run(); },
+  mapval: e => { const f = S.target.fields[+e.dataset.k]; f.map = { ...f.map }; if (e.value) f.map[e.dataset.v] = e.value; else delete f.map[e.dataset.v]; return run(); },
+};
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]'); if (t && t.tagName === 'BUTTON') return go(t.dataset.tab);
+  const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act] && !b.disabled) ACT[b.dataset.act](b);
+});
+document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.ch; if (k) CH[k](e.target); });
+document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.keep; if (k) S.open[e.target.open ? 'add' : 'delete'](k); }, true);
+document.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('[role=tab]'); if (!t || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return; const all = $$('[role=tab]').filter(x => x.offsetParent), n = all[(all.indexOf(t) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]; n.focus(); n.click(); });
+let over = 0;
+addEventListener('dragover', e => { e.preventDefault(); clearTimeout(over); const d = $('#drop'); if (d) { d.classList.add('over'); over = setTimeout(() => d.classList.remove('over'), 160); } });
+addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f && !$('dialog')) takeFile(f); });
+addEventListener('beforeunload', e => { if (!inClaude && S.file && (S.steps.length || S.target)) e.preventDefault(); });
+
+// ---- colors, shared with Mike's other pages ------------------------------------------
+{
+  const F = [['aqua', 'Aqua', '#6fd3ee', '#1aa3c7', '#0f86a8', '#fff', '#dff3fa', '#0a5f78'], ['tangerine', 'Tangerine', '#ffc27a', '#ff9a2e', '#e57d10', '#4a2400', '#ffefdc', '#8a4200'], ['grape', 'Grape', '#c3a4ea', '#8b5cc4', '#6d3fa8', '#fff', '#efe6fa', '#4d2a80'], ['lime', 'Lime', '#b5e58a', '#7cc242', '#5ea52a', '#1f3d0c', '#eaf7dc', '#2f6b0f'], ['strawberry', 'Strawberry', '#f7a0b3', '#e44a6c', '#c8304f', '#fff', '#fde6ec', '#8f1d36'], ['blueberry', 'Blueberry', '#94b8f5', '#3f7be0', '#2a5fc0', '#fff', '#e3ecfc', '#1d4590'], ['black', 'Black', '#5c5c66', '#2b2b31', '#111114', '#fff', '#ececef', '#18181b'], ['slate', 'Slate', '#a3b1bf', '#5f6f80', '#435160', '#fff', '#e8edf2', '#2f3b48'], ['matrix', 'Matrix', '#4dff88', '#00c853', '#00872f', '#001a08', '#0b2414', '#4dff88']];
+  let t = {}; try { t = JSON.parse(localStorage.getItem('candy.theme.v1')) || {}; } catch (e) { /* no storage */ }
+  let fl = F.some(f => f[0] === t.flavor) ? t.flavor : 'aqua', chosen = ['light', 'dark'].includes(t.mode) ? t.mode : null; const mq = matchMedia('(prefers-color-scheme: dark)');
+  const mode = () => fl === 'matrix' ? 'dark' : chosen || document.documentElement.dataset.host || (mq.matches ? 'dark' : 'light');
+  const paint = () => { const r = document.documentElement, f = F.find(x => x[0] === fl); r.dataset.theme = mode(); r.dataset.flavor = fl; ['--fa', '--fb', '--fc', '--fink', '--fsoft', '--fdeep'].forEach((k, i) => r.style.setProperty(k, f[i + 2])); $$('.dot').forEach(d => d.setAttribute('aria-pressed', d.dataset.f === fl)); $('#lights').textContent = mode() === 'dark' ? 'Light mode' : 'Dark mode'; };
+  $('#palette').innerHTML = F.map(f => `<button type="button" class="dot" data-f="${f[0]}" aria-label="${f[1]}"><i style="background:linear-gradient(160deg,${f[2]},${f[3]})"></i></button>`).join('') + '<button type="button" class="btn quiet" id="lights"></button>';
+  $('#pal').onclick = () => { const p = $('#palette'); p.hidden = !p.hidden; $('#pal').setAttribute('aria-expanded', !p.hidden); };
+  $('#palette').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'lights') chosen = mode() === 'dark' ? 'light' : 'dark'; else fl = b.dataset.f; try { localStorage.setItem('candy.theme.v1', JSON.stringify(chosen ? { flavor: fl, mode: chosen } : { flavor: fl })); } catch (x) { /* no storage */ } paint(); };
+  mq.addEventListener('change', paint); paint();
+}
+
+// A new version of a Claude page reloads it. Keep the choices, never the data.
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ steps: plain(), target: S.target }));
+const boot = d => { if (d && ((d.steps && d.steps.length) || d.target)) S.pending = { steps: d.steps || [], target: d.target && d.target.target, fields: d.target ? d.target.fields : undefined }; drawStart(); };
+if (hot && hot.ready) hot.ready(boot); else boot();
+}
+</script>
+</body>
+</html>

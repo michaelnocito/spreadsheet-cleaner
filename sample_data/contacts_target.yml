@@ -1,0 +1,22 @@
+# The imaginary CRM the sample contacts are moving into. Run:
+#   spreadsheet-cleaner prepare sample_data/client_contacts.csv --schema sample_data/contacts_target.yml --recipe sample_data/contacts_recipe.yml
+target: CRM Contacts
+key: External ID
+fields:
+  - { name: External ID, source: Client ID, pattern: "C-[0-9]{4}" }
+  - { name: First Name, source: first_name, required: true, max_length: 40 }
+  - { name: Last Name, source: last_name, required: true, max_length: 40 }
+  - { name: Email, source: E-mail, type: email, required: true }
+  - { name: Phone, source: Home Phone, type: phone }
+  - { name: Account Name, source: Company, required: true }
+  - { name: City, source: city }
+  - { name: State, source: state, max_length: 2 }
+  - { name: Postal Code, source: postal_code, pattern: "[0-9]{5}" }
+  - name: Status
+    source: Status Cd
+    map: { A: Active, a: Active, I: Inactive, P: Pending }
+    allowed: [Active, Inactive, Pending]
+  - { name: Start Date, source: Signup, type: date }
+  - { name: Balance, source: Balance, type: decimal, default: "0" }
+settings:
+  extra_columns: ignore

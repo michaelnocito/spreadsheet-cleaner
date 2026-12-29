@@ -16,6 +16,7 @@ import json as _json
 import os
 import subprocess
 import sys
+import urllib.error as _urlerr
 import urllib.request as _urlreq
 import webbrowser
 from pathlib import Path
@@ -23,8 +24,22 @@ from pathlib import Path
 import webview
 
 from spreadsheet_cleaner import __version__
-from spreadsheet_cleaner.clean import clean_table, default_recipe, save_recipe, write_clean
+from spreadsheet_cleaner.clean import (
+    change_log_frame,
+    clean_table,
+    default_recipe,
+    save_recipe,
+    write_clean,
+    write_frame,
+)
 from spreadsheet_cleaner.core.io import LoadError, LoadedTable, load
+from spreadsheet_cleaner.mapping import (
+    mapping_yaml,
+    prepare_table,
+    suggest_mapping,
+    template_fields,
+    write_prepared,
+)
 from spreadsheet_cleaner.profiling import profile_table
 from spreadsheet_cleaner.report import write as write_quality
 from spreadsheet_cleaner.report.clean_report import to_html as clean_to_html
@@ -40,7 +55,7 @@ REPO_URL = "https://github.com/michaelnocito/spreadsheet-cleaner"
 RELEASES_URL = f"{REPO_URL}/releases/latest"
 API_URL = "https://api.github.com/repos/michaelnocito/spreadsheet-cleaner/releases/latest"
 
-DATA_FILTER = ("Spreadsheets (*.csv;*.xlsx;*.xlsm)",)
+DATA_FILTER = ("Spreadsheets (*.csv;*.tsv;*.txt;*.xlsx;*.xlsm)",)
 SCHEMA_FILTER = ("Target schema (*.yml;*.yaml;*.json)",)
 
 
@@ -176,6 +191,11 @@ class API:
                 "latest": latest.lstrip("v"),
                 "url": RELEASES_URL,
             }
+        except _urlerr.HTTPError as exc:
+            message = ("No packaged version has been published yet." if exc.code == 404
+                       else f"Could not check for updates (HTTP {exc.code}).")
+            return {"status": "error", "current": __version__, "latest": "",
+                    "url": RELEASES_URL, "message": message}
         except Exception as exc:
             return {
                 "status": "error",
@@ -188,7 +208,7 @@ class API:
     # ---- schema drafting ----
 
     def draft_schema(self, payload: dict) -> dict:
-        """Write a starter target schema next to the chosen file."""
+        """Write a starter target schema: from the file, or from an import template."""
         try:
             path = Path(payload["file"])
             sheet = payload.get("sheet") or None
@@ -196,7 +216,14 @@ class API:
             out = Path(payload.get("out") or _default_out_dir())
             out.mkdir(parents=True, exist_ok=True)
             target = out / f"{path.stem}_target.yml"
-            target.write_text(starter_schema_yaml(report), encoding="utf-8")
+            template = payload.get("template") or None
+            if template:
+                columns = [c.name for c in report.columns]
+                matches = suggest_mapping(template_fields(template), columns)
+                draft = mapping_yaml(matches, Path(template).stem, columns)
+            else:
+                draft = starter_schema_yaml(report)
+            target.write_text(draft, encoding="utf-8")
             return {"success": True, "path": str(target)}
         except (LoadError, ValueError, OSError) as exc:
             return {"success": False, "error": str(exc)}
@@ -264,7 +291,11 @@ class API:
                     "rows_removed": result.changelog.rows_removed,
                     "cols_removed": result.changelog.cols_removed,
                 }
-                checked = after_table
+                if result.changelog.cells or result.changelog.removed_rows:
+                    log_path = write_frame(change_log_frame(result),
+                                           out / f"{source.stem}_change_log.csv", for_excel=True)
+                    files.append({"path": str(log_path), "label": "Change log, cell by cell"})
+                checked = result.as_table()
 
             if do_validate:
                 target = load_schema(schema_path)
@@ -273,6 +304,10 @@ class API:
                 vpath = out / f"{source.stem}_validation_report.html"
                 vpath.write_text(validate_to_html(vreport, dedupe), encoding="utf-8")
                 files.append({"path": str(vpath), "label": "Validation report"})
+                prepared = prepare_table(checked, target)
+                labels = ("Load-ready file", "Rows to fix, with reasons")
+                for path, label in zip(write_prepared(prepared, out, source.stem), labels):
+                    files.append({"path": str(path), "label": label})
                 summary["validate"] = {
                     "target": vreport.target,
                     "verdict": "PASS" if vreport.passed else "FAIL",
@@ -281,6 +316,8 @@ class API:
                     "warnings": vreport.warning_count,
                     "near_dupes": len(dedupe.pairs) if dedupe and not dedupe.skipped else 0,
                     "on_cleaned": bool(do_clean),
+                    "ready": len(prepared.ready),
+                    "to_fix": len(prepared.rejected),
                 }
 
             return {

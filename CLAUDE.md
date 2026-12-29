@@ -8,7 +8,7 @@ Rules for Claude Code. Read this and SPEC.md before touching any file.
 
 An offline Python tool that profiles, cleans, and validates messy CSV / Excel
 files for data migration and QA, and exports a per-dimension data-quality
-report. One engine, three surfaces (pip, CLI, and a planned desktop app). It is
+report. Surfaces: pip, CLI, desktop window, and a one-page browser app. It is
 the mirror image of RecordForge: RecordForge generates and dirties test data,
 Spreadsheet Cleaner detects and fixes those problems. See SPEC.md for the
 architecture and ROADMAP.md for the plan.
@@ -26,7 +26,7 @@ architecture and ROADMAP.md for the plan.
    public GitHub Releases API, and sends no user data. Do not add another
    network call, and never make this one run at startup.
 3. **Read-only on the source.** Profiling never modifies the input file. Cleaning
-   (Phase C) writes a cleaned copy plus a change log; it never overwrites the
+   writes a cleaned copy plus a change log; it never overwrites the
    source.
 4. **Every finding maps to a `Dimension`.** Checks emit `Issue` records tagged
    with a data-quality dimension. If a check fits no dimension, add a dimension
@@ -59,10 +59,23 @@ architecture and ROADMAP.md for the plan.
 
 ## Brand
 
-- Palette is **Zinc & Sky** (a.k.a. "teal and zinc"): deep-cyan accent `#0E7490`
+- Screens (`ui/ui.html`, `web/src`, `docs/`) use the soft modern look: Figtree,
+  Aqua by default, flat surfaces, pill buttons, no people art, no emoji.
+- The Python app's HTML reports still use **Zinc & Sky** (a.k.a. "teal and zinc"): deep-cyan accent `#0E7490`
   (light) / electric sky `#38BDF8` (dark), zinc neutrals. Canonical tokens:
-  `analyst-prep-kit/assets/grain/zinc-sky.css`. The HTML report and any future UI
-  use these, theme-aware, with no CDN.
+  `analyst-prep-kit/assets/grain/zinc-sky.css`. Theme-aware, with no CDN.
+
+---
+
+## Browser app
+
+- Edit `web/src`, then run `python web/build.py`. Never edit `docs/app/index.html`.
+- Any rule changed in `spreadsheet_cleaner/` is changed in `web/src/engine.js` in
+  the same commit, and the other way round. `tests/test_web_parity.py` is the judge.
+- No analytics, fonts, or scripts from outside: the page promises that nothing
+  leaves the device, and its CSP enforces it.
+- Everything read from a file is escaped before it reaches the page.
+- The Claude copy is built with `python web/build.py --claude OUT.html`.
 
 ---
 
@@ -77,8 +90,8 @@ architecture and ROADMAP.md for the plan.
   module**. In a PyInstaller onefile bundle the entry script's `__file__`
   flattens to the bundle root, so resolving from `main.py` finds nothing and
   the app crashes on launch.
-- Version lives in three places on a release and they must match:
-  `spreadsheet_cleaner/__init__.py`, `pyproject.toml`, and `installer.iss`.
+- Version lives in four places and they must match: `spreadsheet_cleaner/__init__.py`,
+  `pyproject.toml`, `installer.iss`, and `VERSION` in `web/src/engine.js`.
 - Verifying a `--noconsole` build: "the process is still alive" is a FALSE
   pass, because a startup crash shows a blocking dialog. Count
   `msedgewebview2.exe` child processes instead.

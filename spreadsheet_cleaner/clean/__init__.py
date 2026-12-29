@@ -7,12 +7,12 @@ overwrite the source).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
 
-from spreadsheet_cleaner.clean.changelog import ChangeLog
+from spreadsheet_cleaner.clean.changelog import CellChange, ChangeLog
 from spreadsheet_cleaner.clean.recipe import Recipe, default_recipe, load_recipe, save_recipe
 from spreadsheet_cleaner.clean.steps import STEP_REGISTRY, resolve_columns
 from spreadsheet_cleaner.core.io import LoadedTable, load
@@ -25,6 +25,25 @@ class CleanResult:
     recipe: Recipe
     source: str
     sheet: str | None = None
+    row_numbers: list[int] = field(default_factory=list)  # original row of each row
+
+    def as_table(self) -> LoadedTable:
+        return LoadedTable(frame=self.frame, source=Path(self.source), sheet=self.sheet,
+                           row_numbers=self.row_numbers)
+
+
+def _cell_changes(before: pd.DataFrame, after: pd.DataFrame, step: str) -> list[CellChange]:
+    """Every cell that differs, matched by original row and column name."""
+    kept = [i for i in after.index if i in before.index]
+    out: list[CellChange] = []
+    for col in after.columns:
+        if col not in before.columns:
+            continue
+        old, new = before.loc[kept, col], after.loc[kept, col]
+        for row, a, b in zip(kept, old, new):
+            if a != b:
+                out.append(CellChange(int(row), col, a, b, step))
+    return out
 
 
 def clean_table(table: LoadedTable, recipe: Recipe | None = None) -> CleanResult:
@@ -34,7 +53,9 @@ def clean_table(table: LoadedTable, recipe: Recipe | None = None) -> CleanResult
     if recipe is None:
         recipe = default_recipe(profile_table(table))
 
+    # The index carries each row's number in the original file through every step.
     frame = table.frame.copy()
+    frame.index = pd.Index(table.row_numbers)
     changelog = ChangeLog(rows_before=len(frame), cols_before=frame.shape[1])
 
     for step in recipe.steps:
@@ -45,13 +66,17 @@ def clean_table(table: LoadedTable, recipe: Recipe | None = None) -> CleanResult
                 f"Known steps: {', '.join(sorted(STEP_REGISTRY))}."
             )
         columns = resolve_columns(frame, step.columns)
+        before = frame.copy()
         frame, records = fn(frame, columns, step.params)
+        changelog.cells.extend(_cell_changes(before, frame, step.type))
         for record in records:
             changelog.add(record)
 
     changelog.rows_after = len(frame)
     changelog.cols_after = frame.shape[1]
-    return CleanResult(frame, changelog, recipe, str(table.source), table.sheet)
+    row_numbers = [int(i) for i in frame.index]
+    frame = frame.reset_index(drop=True)
+    return CleanResult(frame, changelog, recipe, str(table.source), table.sheet, row_numbers)
 
 
 def clean_file(
@@ -60,22 +85,44 @@ def clean_file(
     return clean_table(load(path, sheet=sheet), recipe=recipe)
 
 
-def write_clean(result: CleanResult, out_path: str | Path) -> Path:
-    """Write the cleaned data to CSV or Excel. Refuses to overwrite the source."""
+def write_frame(
+    frame: pd.DataFrame, out_path: str | Path, *, source: str = "", for_excel: bool = False
+) -> Path:
+    """Write a table to CSV or Excel. Refuses to overwrite the source file.
+
+    ``for_excel`` adds a byte-order mark to a CSV so Excel shows accents. Files
+    meant for a loader leave it out, since some read it as part of the first name.
+    """
     out_path = Path(out_path)
-    if result.source and out_path.resolve() == Path(result.source).resolve():
+    if source and out_path.resolve() == Path(source).resolve():
         raise ValueError(
             "Refusing to overwrite the source file. Choose a different output path."
         )
     out_path.parent.mkdir(parents=True, exist_ok=True)
     suffix = out_path.suffix.lower()
     if suffix == ".csv":
-        result.frame.to_csv(out_path, index=False)
+        frame.to_csv(out_path, index=False, encoding="utf-8-sig" if for_excel else "utf-8")
     elif suffix in (".xlsx", ".xlsm"):
-        result.frame.to_excel(out_path, index=False, engine="openpyxl")
+        frame.to_excel(out_path, index=False, engine="openpyxl")
     else:
         raise ValueError(f"Unsupported output type '{suffix}'. Use .csv or .xlsx.")
     return out_path
+
+
+def write_clean(result: CleanResult, out_path: str | Path) -> Path:
+    """Write the cleaned data to CSV or Excel. Refuses to overwrite the source."""
+    return write_frame(result.frame, out_path, source=result.source)
+
+
+def change_log_frame(result: CleanResult) -> pd.DataFrame:
+    """Every changed cell and removed row, with its row number in the original file."""
+    rows = [[c.source_row, c.column, c.before, c.after, c.step] for c in result.changelog.cells]
+    rows += [
+        [r.source_row, "(whole row)", " | ".join(r.values.values()),
+         f"removed, duplicate of row {r.kept_row}", "dedupe_rows"]
+        for r in result.changelog.removed_rows
+    ]
+    return pd.DataFrame(rows, columns=["source_row", "column_name", "before", "after", "step"])
 
 
 __all__ = [
@@ -83,6 +130,8 @@ __all__ = [
     "clean_table",
     "clean_file",
     "write_clean",
+    "write_frame",
+    "change_log_frame",
     "Recipe",
     "default_recipe",
     "load_recipe",

@@ -3,9 +3,9 @@
 Spreadsheet Cleaner profiles, cleans, and validates messy CSV and Excel files
 before a data migration, and exports a defensible, per-dimension data-quality
 report your client can sign off. It runs on your machine. No cloud, no upload,
-no account, no row caps. Use the `pip` package, the CLI, or the desktop app.
+no account. Use the browser app, the `pip` package, the CLI, or the desktop app.
 
-Spreadsheet Cleaner is, and will stay, **free and open source.**
+Spreadsheet Cleaner is, and will stay, **open source.**
 
 ---
 
@@ -24,8 +24,9 @@ Five pillars. If a feature serves none of them, it does not ship.
    small text file). Same recipe plus same file gives the same result. Commit the
    recipe and re-run it on next month's delivery. Data-quality QA as code,
    without a pipeline.
-4. **One engine, two surfaces, many formats** - a desktop app for the one-off
-   client file and a `pip` library plus CLI for automation and CI. Reads CSV and
+4. **One set of rules, wherever you run it** - a browser app for the one-off
+   client file, and a `pip` library plus CLI for automation and CI, held to the
+   same answers by a parity test. Reads CSV and
    Excel; writes cleaned CSV, Excel, and JSON; reports as HTML, Markdown, and JSON.
 5. **Migration-aware** - not just generic cleaning, but the checks a migration
    actually needs: required-field completeness, key uniqueness, allowed values,
@@ -109,15 +110,35 @@ and code, or a BI visualization tool. It is a lightweight, offline workbench.
   file and sheet, tick what to run (profile, clean, validate against a target
   schema), and get the reports with a one-click Open. Drafts a starter schema
   for you if you do not have one yet.
-- **Windows installer** built with PyInstaller and Inno Setup, plus an opt-in
-  Check for Updates that runs only when you click it.
+- **Installer scripts** (PyInstaller and Inno Setup) and an opt-in Check for
+  Updates that runs only when you click it. No packaged build is published yet.
 - **RecordForge round-trip** - generate a dataset with known injected problems
   in RecordForge, prove Spreadsheet Cleaner detects each one, and use the pair
   as a gradable data-cleaning drill. See `examples/recordforge_roundtrip.md`.
 
+**Phase F - Migration prep and the browser app (v0.5.0)**
+
+Chosen from what import tools share, what data loaders reject, and what
+migration guides tell people to do by hand:
+- **Column matching** - a target's import template is matched to the file's
+  columns by name and meaning, with the reason shown.
+- **Load-ready and rows-to-fix files** - target names and order in one, original
+  row numbers and plain reasons in the other, and a row count that adds up.
+- **Value matching** - crosswalks from a file, with look-alike values grouped.
+- **Split, join, and merge records** - names, city lines, any delimiter; records
+  that share a key, keeping the fullest.
+- **Contact fields** - phones, US states, ZIP codes that lost a zero.
+- **Quiet data loss** - two-way dates, decimal commas, numbers Excel rounded,
+  hidden characters, broken accents, title rows, uneven rows.
+- **Cell-level change log** with original row numbers.
+- **Browser app** - one page, no install, no network access, same setup file.
+
 ### Later, if the need is there
-- Large-file and streaming mode; connectors to load targets; macOS/Linux desktop
-  builds; locale and format internationalization.
+- Join a second file (a lookup by key) and stack several files into one.
+- Turn columns into rows and back.
+- An Excel fix list with the problem cells marked, written by the Python app.
+- Files past about 100,000 rows; connectors to load targets.
+- Country names, provinces, and other locales.
 
 ---
 

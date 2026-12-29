@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spreadsheet-cleaner"
-version = "0.4.0"
+version = "0.5.0"
 description = "The offline workbench for pre-migration data quality: profile, clean, and validate messy spreadsheets and export a defensible quality report. No cloud, no upload."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -51,3 +51,6 @@ Repository = "https://github.com/michaelnocito/spreadsheet-cleaner"
 
 [tool.setuptools.packages.find]
 include = ["spreadsheet_cleaner*"]
+
+[tool.setuptools.package-data]
+spreadsheet_cleaner = ["ui/*.html"]

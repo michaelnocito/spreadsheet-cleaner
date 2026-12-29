@@ -21,14 +21,24 @@ for _stream in (sys.stdout, sys.stderr):
 
 from spreadsheet_cleaner import __version__, profile as _profile
 from spreadsheet_cleaner.clean import (
+    change_log_frame,
     clean_table as _clean_table,
     default_recipe,
     load_recipe,
     save_recipe as _save_recipe,
     write_clean,
+    write_frame,
 )
 from spreadsheet_cleaner.core.io import LoadError, LoadedTable, load as _load
 from spreadsheet_cleaner.core.models import DIMENSION_ORDER, Severity
+from spreadsheet_cleaner.core.similar import group_similar
+from spreadsheet_cleaner.mapping import (
+    mapping_yaml,
+    prepare_table,
+    suggest_mapping,
+    template_fields,
+    write_prepared,
+)
 from spreadsheet_cleaner.profiling import profile_table
 from spreadsheet_cleaner.report import FORMATS, write
 from spreadsheet_cleaner.report.clean_report import to_html as _clean_to_html
@@ -175,6 +185,9 @@ def clean(
             typer.secho(str(exc), fg=typer.colors.RED, err=True)
             raise typer.Exit(code=2)
         written.append(cleaned)
+        if result.changelog.cells or result.changelog.removed_rows:
+            written.append(write_frame(change_log_frame(result),
+                                       Path(out) / f"{file.stem}_change_log.csv", for_excel=True))
         report_path = Path(out) / f"{file.stem}_cleaning_report.html"
         report_path.parent.mkdir(parents=True, exist_ok=True)
         report_path.write_text(_clean_to_html(result, before, after), encoding="utf-8")
@@ -261,12 +274,24 @@ def init_schema(
     out: Path = typer.Option(
         None, "--out", "-o", help="Schema path to write. Default: <file>_target.yml"
     ),
+    template: Path = typer.Option(
+        None, "--template", "-T",
+        help="The target system's import template. Its columns are matched to your file's.",
+    ),
+    recipe: Path = typer.Option(
+        None, "--recipe", "-r",
+        help="With --template: match the columns this recipe produces, such as split names.",
+    ),
     force: bool = typer.Option(False, "--force", help="Overwrite an existing schema file."),
 ) -> None:
-    """Draft a starter target schema from a file's profile, for you to edit."""
+    """Draft a target schema: from your file, or from the target's import template."""
     try:
         report = _profile(file, sheet=sheet)
-    except LoadError as exc:
+        columns = [c.name for c in report.columns]
+        if recipe:
+            columns = list(_clean_table(_load(file, sheet=sheet), load_recipe(recipe)).frame.columns)
+        matches = suggest_mapping(template_fields(template), columns) if template else []
+    except (LoadError, ValueError, RuntimeError) as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=2)
     out = out or file.with_name(f"{file.stem}_target.yml")
@@ -277,12 +302,102 @@ def init_schema(
         )
         raise typer.Exit(code=2)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(starter_schema_yaml(report), encoding="utf-8")
+    draft = mapping_yaml(matches, template.stem, columns) if template else starter_schema_yaml(report)
+    out.write_text(draft, encoding="utf-8")
+    for m in matches:
+        typer.echo(f"    {m.field:<24} <- {m.source or '(nothing matched)':<24} {m.reason}")
     typer.secho(f"  wrote {out}", fg=typer.colors.CYAN)
     typer.echo(
         "  Edit it to match the TARGET system's contract, then run: "
         f"spreadsheet-cleaner validate {file.name} --schema {out.name}"
     )
+
+
+@app.command()
+def prepare(
+    file: Path = typer.Argument(..., help="Path to the CSV or Excel file."),
+    schema: Path = typer.Option(
+        ..., "--schema", "-t", help="Target schema (.yml or .json). See init-schema."
+    ),
+    recipe: Path = typer.Option(
+        None, "--recipe", "-r", help="Cleaning recipe. Default: a safe one from the profile."
+    ),
+    no_clean: bool = typer.Option(False, "--no-clean", help="Map the file exactly as it is."),
+    sheet: str = typer.Option(None, "--sheet", "-s", help="Excel sheet name (default: first)."),
+    out: Path = typer.Option(Path("."), "--out", "-o", help="Directory for the files."),
+    data_format: str = typer.Option("csv", "--data-format", help="Output type: csv or xlsx."),
+) -> None:
+    """Write the load-ready file and a separate file of rows to fix, with reasons."""
+    ext = "." + data_format.lower().lstrip(".")
+    if ext not in (".csv", ".xlsx"):
+        typer.secho(f"Unknown data format '{data_format}'. Use csv or xlsx.",
+                    fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+    try:
+        table = _load(file, sheet=sheet)
+        target = load_schema(schema)
+        removed = 0
+        if not no_clean:
+            the_recipe = load_recipe(recipe) if recipe else None
+            result = _clean_table(table, recipe=the_recipe)
+            removed = len(result.changelog.removed_rows)
+            total = table.rows
+            table = result.as_table()
+        else:
+            total = table.rows
+        prepared = prepare_table(table, target)
+        written = write_prepared(prepared, out, file.stem, extension=ext)
+    except (LoadError, ValueError, RuntimeError) as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+
+    ready, bad = len(prepared.ready), len(prepared.rejected)
+    typer.echo("")
+    typer.secho(f"  {file.name} -> '{target.target}'", bold=True)
+    typer.secho(f"  {ready:,} row(s) ready to load, {bad:,} to fix",
+                fg=typer.colors.GREEN if bad == 0 else typer.colors.YELLOW)
+    typer.echo(f"  row check: {total:,} in = {ready:,} ready + {bad:,} to fix + {removed:,} duplicates removed")
+    for reason, count in prepared.reasons[:10]:
+        typer.echo(f"    {count:>6}  {reason}")
+    if prepared.empty_fields:
+        typer.echo(f"  target fields left empty: {', '.join(prepared.empty_fields)}")
+    if prepared.unused_columns:
+        typer.echo(f"  columns not loaded: {', '.join(prepared.unused_columns)}")
+    typer.echo("")
+    for path in written:
+        typer.secho(f"  wrote {path}", fg=typer.colors.CYAN)
+    raise typer.Exit(code=1 if bad else 0)
+
+
+@app.command()
+def values(
+    file: Path = typer.Argument(..., help="Path to the CSV or Excel file."),
+    column: str = typer.Option(..., "--column", "-c", help="Column whose values you need to map."),
+    sheet: str = typer.Option(None, "--sheet", "-s", help="Excel sheet name (default: first)."),
+    out: Path = typer.Option(None, "--out", "-o", help="Crosswalk to write. Default: <file>_<column>_values.csv"),
+) -> None:
+    """List a column's values as a crosswalk (from, to, rows) ready to fill in."""
+    import pandas as pd
+
+    try:
+        table = _load(file, sheet=sheet)
+        if column not in table.frame.columns:
+            raise ValueError(f"Column '{column}' not found. Available: {', '.join(table.frame.columns)}.")
+        present = [v for v in table.frame[column] if v.strip()]
+        same = {v: g.canonical for g in group_similar(present) for v in g.values}
+        counts = pd.Series(present, dtype=object).value_counts()
+        rows = sorted(((v, same.get(v.strip(), v), int(n)) for v, n in counts.items()),
+                      key=lambda r: (-r[2], r[0]))
+        safe = "".join(ch if ch.isalnum() else "_" for ch in column)
+        path = write_frame(pd.DataFrame(rows, columns=["from", "to", "rows"]),
+                           out or Path(f"{file.stem}_{safe}_values.csv"),
+                           source=str(file), for_excel=True)
+    except (LoadError, ValueError) as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+    typer.echo(f"  {len(rows)} value(s) in {column}. Edit the 'to' column, then use it as map_file")
+    typer.echo("  in the schema, or as file in a map_values recipe step.")
+    typer.secho(f"  wrote {path}", fg=typer.colors.CYAN)
 
 
 @app.command()

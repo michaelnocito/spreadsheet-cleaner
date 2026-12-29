@@ -1,0 +1,23 @@
+# The decisions a person made about sample_data/client_contacts.csv.
+# Re-run it on the next delivery and the same choices are applied.
+version: 1
+steps:
+  - { type: fix_encoding, columns: all }
+  - { type: remove_hidden_characters, columns: all }
+  - { type: trim_whitespace, columns: all }
+  - { type: blank_placeholders, columns: all }
+  - { type: normalize_dates, columns: [Signup], format: "%Y-%m-%d" }
+  - { type: normalize_numbers, columns: [Balance] }
+  - { type: normalize_case, columns: [E-mail], mode: lower }
+  - { type: normalize_phone, columns: [Home Phone], format: e164, country_code: "1" }
+  - { type: split_column, columns: [Contact Name], mode: full_name, into: [first_name, middle_name, last_name, suffix] }
+  - { type: split_column, columns: [City State Zip], mode: city_state_zip, into: [city, state, postal_code] }
+  - type: map_values
+    columns: [Company]
+    map:
+      Bluefern Supply Co: Bluefern Supply Co.
+      Cedar Loop Clinc: Cedar Loop Clinic
+      HARBOR & VALE LLC: Harbor & Vale LLC
+      Vale & Harbor LLC: Harbor & Vale LLC
+      Pinebrook School: Pinebrook Schools
+  - { type: dedupe_rows, columns: all, keys: [E-mail], keep: most_complete, merge: true }

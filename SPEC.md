@@ -5,8 +5,8 @@
 Spreadsheet Cleaner is an offline workbench for pre-migration data quality. It
 profiles, cleans, and validates messy CSV / Excel files and exports a
 per-dimension quality report. Fully offline: no network calls in the analysis
-or cleaning path. One engine, delivered three ways - a `pip` library, a CLI,
-and (Phase E) a desktop app.
+or cleaning path. Delivered as a `pip` library, a CLI, a desktop app, and a
+one-page browser app whose JavaScript engine must match the Python one.
 
 **Phase B (shipped, v0.1.0):** the profiling engine, robust ingest, type
 inference, the data-quality checks, and the HTML / Markdown / JSON report, plus
@@ -23,6 +23,11 @@ starter-schema drafting, an opt-in update check, and a PyInstaller + Inno Setup
 Windows installer. The bridge contract is
 `run(payload) -> {"success", "files", "folder", "summary"}` or
 `{"success": False, "error", "files": []}`; it never raises into the window.
+
+**Phase F (shipped, v0.5.0):** migration prep - column matching against an
+import template, load-ready and rows-to-fix files, value crosswalks, contact and
+shape steps, key-based record merging, a cell-level change log, safer reading of
+dates, numbers, headers, and padded IDs, and the browser app.
 
 **Phase D (shipped, v0.3.0):** migration validation - target schema files
 (YAML/JSON) describing the destination's contract, the rule engine (required /
@@ -56,7 +61,9 @@ spreadsheet_cleaner/
 │   │                      #   DimensionStat, QualityReport (+ scoring)
 │   ├── io.py              # LoadedTable, load() - CSV/Excel ingest, blank rows,
 │   │                      #   encoding/delimiter sniff, OneDrive guard
-│   └── types.py           # column type inference + per-value violations + formats
+│   ├── types.py           # column type inference + per-value violations + formats
+│   ├── text.py            # hidden characters, encoding repair, fingerprints, names
+│   └── similar.py         # groups of look-alike values (fingerprint + typo pass)
 ├── profiling/
 │   ├── __init__.py        # profile_table(), profile_file() - orchestrators
 │   ├── columns.py         # profile_column() - per-column stats
@@ -64,6 +71,7 @@ spreadsheet_cleaner/
 ├── clean/
 │   ├── __init__.py        # clean_table/clean_file/write_clean, CleanResult
 │   ├── steps.py           # the cleaning transforms + STEP_REGISTRY
+│   ├── contact.py         # phones, US states, people's names, city lines
 │   ├── recipe.py          # Recipe/Step, load/save YAML+JSON, default_recipe()
 │   └── changelog.py       # ChangeLog, ChangeRecord
 ├── validate/
@@ -72,6 +80,9 @@ spreadsheet_cleaner/
 │   ├── rules.py           # the rule engine → ValidationReport (PASS/FAIL)
 │   ├── dedupe.py          # near-duplicate rows (difflib + blocking, row cap)
 │   └── reconcile.py       # counts / key coverage / control totals
+├── mapping/
+│   ├── suggest.py         # match target fields to source columns, with reasons
+│   └── prepare.py         # load-ready rows vs rows to fix, + writers
 └── report/
     ├── __init__.py        # render(), write() dispatch
     ├── html.py            # self-contained Zinc & Sky quality report (no CDN)
@@ -84,6 +95,27 @@ spreadsheet_cleaner/
     ├── app.py             # pywebview bridge: API.run/draft_schema/pickers/update
     └── ui.html            # 3-step desktop wizard (Zinc & Sky, no CDN)
 ```
+
+The browser app lives beside the package:
+
+```
+web/
+├── build.py               # inlines everything into docs/app/index.html
+└── src/
+    ├── engine.js          # port of the Python engine (checks, steps, mapping)
+    ├── xlsx.js            # small .xlsx reader and writer, no dependencies
+    ├── core.js            # working state and heavy work, in a Web Worker
+    ├── report.js          # the sign-off report
+    ├── ui.js, style.css, page.html, header.txt
+    └── fonts/
+```
+
+Contract: a rule changed in one engine is changed in both.
+`tests/test_web_parity.py` runs the two on the samples and on generated messy
+tables and compares findings, steps, cells, removed rows, and load files. The
+page's Content-Security-Policy blocks all connections, and it stores nothing but
+the color choice. Its setup file is one JSON object that `load_recipe` and
+`load_schema` both read.
 
 Repo root also holds the desktop build files: `main.py` (frozen entry script),
 `SpreadsheetCleaner.spec` (PyInstaller), `installer.iss` (Inno Setup), and
@@ -120,10 +152,13 @@ affected/applicable basis for every dimension so the number is defensible.
 
 - Everything loads as **strings**; blanks are preserved as empty strings.
   Nothing is silently coerced or dropped - the profiler sees the raw file.
-- CSV: encoding sniff (`utf-8-sig`, `utf-8`, `cp1252`, `latin-1`), delimiter
-  sniff via the python engine.
+- Text files (`.csv`, `.tsv`, `.txt`): encoding sniff (`utf-8-sig`, `utf-8`,
+  `cp1252`, `latin-1`); the delimiter is whichever of `, ; tab |` splits the most
+  lines evenly. Uneven rows keep every value.
+- Title lines above the table are skipped and reported; `header_row` overrides.
+- `row_numbers` keeps each row's number in the original file through every step.
 - Excel: `openpyxl`, sheet selectable by name (first sheet default), sheet list
-  reported. `zipfile.BadZipFile` is caught and explained (the OneDrive
+  reported. Cells formatted `00000` keep their zeros. `zipfile.BadZipFile` is caught and explained (the OneDrive
   not-yet-downloaded trap).
 - Fully-blank rows are dropped and counted; a cell is missing if it is
   null/NaN or whitespace-only. Placeholder nulls (`N/A`, `-`, ...) are detected
@@ -141,7 +176,8 @@ affected/applicable basis for every dimension so the number is defensible.
   string (`render(report, "html"|"md"|"json")`) or writes files (`write(report,
   out_dir, formats)`).
 - `spreadsheet-cleaner profile FILE [--sheet] [--format html,md,json] [--out DIR]
-  [--open] [--quiet]`. Exit code is `1` when the file has hard errors (so CI can
+  [--open] [--quiet]`; also `clean`, `init-schema [--template]`, `prepare`,
+  `values`, `validate`, `reconcile`. Exit code is `1` when the file has hard errors (so CI can
   gate on it), `2` on load failure, `0` otherwise.
 
 ---
