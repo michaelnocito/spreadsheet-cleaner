@@ -32,6 +32,30 @@ def _cp1252_bytes() -> dict[str, int]:
 _CP1252 = _cp1252_bytes()
 
 
+# What Excel shows when a formula fails. Never real data.
+EXCEL_ERRORS = ("#N/A", "#DIV/0!", "#REF!", "#VALUE!", "#NAME?", "#NULL!", "#NUM!", "#SPILL!", "#CALC!")
+
+_FORMULA_RE = re.compile(r"[=@\t\r]|[+-](?![\d\s().,:/$%+-]*$)")
+_GUARDED_RE = re.compile(r"'(?=[=@+\t\r-])")
+
+
+def is_excel_error(value: str) -> bool:
+    return value.strip().upper() in EXCEL_ERRORS
+
+
+def guard_formula(value: str) -> str:
+    """Stop a spreadsheet from running a client's cell as a formula.
+
+    Only for files a person opens to review. Plain numbers and phone numbers
+    such as -75.00 and +1 856 555 0105 are left as they are.
+    """
+    return "'" + value if _FORMULA_RE.match(value) else value
+
+
+def unguard_formula(value: str) -> str:
+    return _GUARDED_RE.sub("", value, count=1) if value.startswith("'") else value
+
+
 def has_hidden(value: str) -> bool:
     return bool(_HIDDEN_RE.search(value))
 

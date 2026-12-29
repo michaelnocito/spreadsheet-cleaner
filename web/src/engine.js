@@ -5,7 +5,7 @@
    Web Worker or in Node. */
 const SC = (() => {
   'use strict';
-  const VERSION = '0.5.0';
+  const VERSION = '0.5.1';
 
   // ---- text ------------------------------------------------------------------
   const WS = '[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
@@ -154,6 +154,24 @@ const SC = (() => {
   const isInteger = v => /^-?\d+$/.test(cleanNumber(v));
   const isDecimal = v => /^-?\d*\.\d+$/.test(cleanNumber(v));
   const isNumber = v => isDecimal(v) || isInteger(v);
+  const ERRORS = new Set(['#N/A', '#DIV/0!', '#REF!', '#VALUE!', '#NAME?', '#NULL!', '#NUM!', '#SPILL!', '#CALC!']);
+  const isExcelError = v => ERRORS.has(strip(v).toUpperCase());
+  /* A date's clock past whole seconds, as written: ".789", "Z", or both. */
+  function timeTail(v) { const m = /:\d{2}(?:\.(\d+))?(Z)?$/.exec(strip(v)); return m ? (/[1-9]/.test(m[1] || '') ? '.' + m[1] : '') + (m[2] || '') : ''; }
+  /* Python reads \w, \d and \b as Unicode, so "Jos\u00e9" matches \w+. Make a pattern do the same here. */
+  function pyRegex(src, flags = '') {
+    const W = '\\p{L}\\p{N}_', B = `(?:(?<=[${W}])(?![${W}])|(?<![${W}])(?=[${W}]))`; let out = '', cls = false;
+    for (let i = 0; i < src.length; i++) {
+      const c = src[i];
+      if (c === '\\' && i + 1 < src.length) {
+        const n = src[++i];
+        if (n === 'w') out += cls ? W : `[${W}]`; else if (n === 'W' && !cls) out += `[^${W}]`; else if (n === 'd') out += '\\p{Nd}'; else if (n === 'D') out += '\\P{Nd}'; else if (n === 'b' && !cls) out += B;
+        else out += /[A-Za-z0-9^$\\.*+?()[\]{}|/]/.test(n) || (n === '-' && cls) ? '\\' + n : n;
+      } else if (c === '(' && !cls && src.startsWith('(?P<', i)) { out += '(?<'; i += 3; }
+      else { if (c === '[' && !cls) { cls = true; } else if (c === ']') cls = false; out += c; }
+    }
+    return new RegExp(out, flags.replace('u', '') + 'u');
+  }
   const isBoolean = v => ['true', 'false', 'yes', 'no', 't', 'f', 'y', 'n'].includes(cf(strip(v)));
   const isEmail = v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(strip(v));
   const PHONE_EXT = /[\s,;]*(?:extension|ext|x|#)[\s.:#]*[0-9]{1,6}$/i;
@@ -228,8 +246,14 @@ const SC = (() => {
     const filled = rows.slice(0, 20).map(r => r.filter(v => !isMissing(v)).length);
     const width = Math.max(0, ...filled);
     if (width < 3) { const i = filled.findIndex(n => n); return i < 0 ? 0 : i; }
-    const i = filled.findIndex(n => n > (width >= 5 ? 2 : 1));
-    return i < 0 ? 0 : i;
+    const at = Math.max(0, filled.findIndex(n => n > (width >= 5 ? 2 : 1)));
+    let above = at - 1; while (above >= 0 && !filled[above]) above--;
+    return above >= 0 && readsAsData(rows[at]) ? above : at;
+  }
+  /* True when a row holds values, not names. Years and dates can be headings. */
+  function readsAsData(row) {
+    const c = row.filter(v => !isMissing(v)).map(v => strip(String(v))), dates = c.filter(v => isDate(v) && dateFormat(v) !== 'Month YYYY').length;
+    return c.some(v => isEmail(v) || (isNumber(v) && !/^(?:19|20)\d\d$/.test(v))) || (dates > 0 && dates * 2 < c.length);
   }
   function shape(rows, at) {
     const header = rows[at] || []; let body = rows.slice(at + 1);
@@ -316,7 +340,7 @@ const SC = (() => {
     const n = t.rows.length;
     const raw = t.cols.map((_, j) => t.rows.map(r => r[j]).filter(v => !isMissing(v)));
     const columns = t.cols.map((name, j) => {
-      const present = raw[j].map(strip), counts = count(present), inf = infer(present);
+      const present = raw[j].map(strip), counts = count(present), inf = infer(present.filter(v => !isExcelError(v)));
       return { name, type: inf.type, confidence: inf.confidence, total: n, present: present.length, missing: n - present.length, distinct: counts.size, unique: present.length === n && counts.size === n && n > 0, top: [...counts].sort((a, b) => b[1] - a[1]).slice(0, 5), formats: inf.formats, order: inf.type === 'date' ? dateOrder(present) : '', stripped: present, inf };
     });
 
@@ -332,6 +356,11 @@ const SC = (() => {
     if (held) {
       stats.completeness[0] += held;
       add('completeness', 'warning', 'placeholder', `${held} cell(s) hold placeholder text that likely means missing`, 'Values like these read as present but are almost certainly blanks.', { count: held, samples: heldSamples, fix: { type: 'blank_placeholders', columns: 'all' } });
+    }
+    const errs = raw.flat().filter(isExcelError).map(strip);
+    if (errs.length) {
+      stats.validity[0] += errs.length; stats.validity[1] += errs.length;
+      add('validity', 'error', 'excel_errors', `${errs.length} cell(s) hold an Excel error, not a value`, 'A formula failed in the original file. Ask for the real values, or make them blank.', { count: errs.length, samples: [...new Set(errs)].slice(0, 6), fix: { type: 'blank_excel_errors', columns: 'all' } });
     }
 
     columns.forEach((c, j) => {
@@ -542,6 +571,7 @@ const SC = (() => {
     trim_whitespace: simple(() => collapse, 'Trimmed and collapsed whitespace.'),
     remove_hidden_characters: simple(() => stripHidden, 'Removed zero-width and control characters.'),
     fix_encoding: simple(() => repairEncoding, 'Repaired accents and quotes broken by a wrong file encoding.'),
+    blank_excel_errors: simple(() => v => isExcelError(v) ? '' : v, 'Cleared failed formulas such as #N/A.'),
     blank_placeholders: simple(p => { const x = new Set((p.values || []).map(v => cf(strip(String(v))))); return v => isPlaceholder(v) || x.has(cf(strip(v))) ? '' : v; }, 'Turned placeholder text such as N/A into real blanks.'),
     pad_zeros: simple(p => v => isDigits(v) ? zfill(v, +(p.width ?? 5)) : v, p => `Restored leading zeros to ${p.width ?? 5} digits.`),
     normalize_state: simple(p => { const s = choose('normalize_state', 'format', p.format || 'code', ['code', 'name']); return v => formatState(v, s) || v; }, p => `Standardized US states to the ${p.format || 'code'}.`),
@@ -567,7 +597,9 @@ const SC = (() => {
           if (p.ambiguous === 'keep' && isAmbiguousDate(v)) { left++; return v; }
           const r = dateFormat(v) === 'Month YYYY' ? null : readDate(v, !!p.day_first);
           if (!r) { unparsed++; return v; }
-          return strftime(r[0], fmt) + (!timed && (r[0].H || r[0].M || r[0].S) ? strftime(r[0], ' %H:%M:%S') : '');
+          const tail = timeTail(v), out = strftime(r[0], fmt);
+          if (timed) return fmt.endsWith('%S') ? out + tail : out;
+          return r[0].H || r[0].M || r[0].S || tail.includes('.') ? out + strftime(r[0], ' %H:%M:%S') + tail : out;
         }, rec);
         if (rec.length || unparsed || left) log({ column: t.cols[j], changed: 0, samples: [], ...rec[0], detail: `Standardized dates to ${fmt}.` + (unparsed ? ` ${unparsed} value(s) could not be parsed and were left as-is.` : '') + (left ? ` ${left} date(s) that read two ways were left as-is.` : '') });
       }
@@ -583,17 +615,19 @@ const SC = (() => {
     map_values(t, cols, p, log) {
       const map = new Map(Object.entries(p.map || {}).map(([k, v]) => [k, String(v)])), unmapped = choose('map_values', 'unmapped', p.unmapped || 'keep', ['keep', 'blank']);
       if (!map.size) return;
-      const folded = p.ignore_case ? new Map([...map].map(([k, v]) => [cf(strip(k)), v])) : null, find = v => folded ? folded.get(cf(strip(v))) : map.get(v), targets = new Set(map.values());
+      const folded = p.ignore_case ? new Map([...map].map(([k, v]) => [cf(strip(k)), v])) : null, find = v => folded ? folded.get(cf(strip(v))) : map.get(v), targets = new Map([...map.values()].map(v => [v, v])); if (folded) for (const v of map.values()) { const k = cf(strip(v)); if (!targets.has(k)) targets.set(k, v); }
+      const settle = v => find(v) ?? targets.get(v) ?? (folded ? targets.get(cf(strip(v))) : undefined);
       for (const j of cols) {
         let missed = 0; const rec = [];
-        mapCol(t, j, v => { const h = find(v); if (h !== undefined) return h; if (targets.has(v)) return v; missed++; return unmapped === 'keep' ? v : ''; }, rec);
+        mapCol(t, j, v => { const h = settle(v); if (h !== undefined) return h; missed++; return unmapped === 'keep' ? v : ''; }, rec);
         if (rec.length) log({ column: t.cols[j], ...rec[0], detail: 'Applied value mapping.' + (missed ? ` ${missed} value(s) had no match and were ${unmapped === 'keep' ? 'kept' : 'blanked'}.` : '') });
       }
     },
     find_replace(t, cols, p, log) {
       const find = String(p.find ?? ''), to = String(p.replace ?? ''); if (!find) return;
       let re; const esc = find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      try { re = new RegExp(p.whole_cell ? `^(?:${p.regex ? find : esc})$` : p.regex ? find : esc, (p.whole_cell ? '' : 'g') + (p.match_case ? '' : 'i') + 'u'); } catch (e) { throw new Error('That pattern is not valid. Check the brackets and slashes.'); }
+      const flags = (p.whole_cell ? '' : 'g') + (p.match_case ? '' : 'i') + 'u', body = p.regex ? find : esc, src = p.whole_cell ? `^(?:${body})$` : body;
+      try { re = p.regex ? pyRegex(src, flags) : new RegExp(src, flags); } catch (e) { throw new Error('That pattern is not valid. Check the brackets and slashes.'); }
       const tpl = to.replace(/\$/g, '$$$$'), use = p.regex ? tpl.replace(/\\(\d)/g, '$$$1') : tpl;
       for (const j of cols) { const rec = []; mapCol(t, j, v => v.replace(re, use), rec); if (rec.length) log({ column: t.cols[j], detail: `Replaced '${find}' with '${to}'.`, ...rec[0] }); }
     },
@@ -659,7 +693,7 @@ const SC = (() => {
       const before = { cols: [...t.cols], rows: new Map(t.rows.map((r, i) => [t.nums[i], [...r]])) };
       const cols = s.columns === 'all' || s.columns === undefined ? t.cols.map((_, j) => j) : s.columns.map(c => t.cols.indexOf(c)).filter(j => j >= 0);
       fn(t, cols, s, r => { records.push({ step: s.type, at, ...r }); if (r.removed) removed.push(...r.removed); });
-      t.cols.forEach((c, j) => { const o = before.cols.indexOf(c); if (o < 0) return; t.rows.forEach((r, i) => { const b = before.rows.get(t.nums[i])[o]; if (b !== r[j]) cells.push([t.nums[i], c, b, r[j], s.type]); }); });
+      t.cols.forEach((c, j) => { const o = before.cols.indexOf(c); t.rows.forEach((r, i) => { const b = o < 0 ? '' : before.rows.get(t.nums[i])[o]; if (b !== r[j]) cells.push([t.nums[i], c, b, r[j], s.type]); }); });
     });
     return { table: t, records, cells, removed, changes: records.reduce((x, r) => x + r.changed, 0) };
   }
@@ -690,11 +724,12 @@ const SC = (() => {
   const num = x => x === '' || x === null || x === undefined || isNaN(+x) ? null : +x;
   function valueProblems(value, f) {
     const v = strip(value); if (v === '') return f.required ? [`${f.name} is required but blank`] : [];
+    if (isExcelError(v)) return [`${f.name} holds an Excel error: ${v}`];
     const out = [];
     if (f.type && f.type !== 'text' && !TYPE_TEST[f.type](v)) out.push(`${f.name} is not a valid ${f.type}: ${v}`);
     if (num(f.max_length) !== null && [...v].length > +f.max_length) out.push(`${f.name} is over the limit of ${+f.max_length} characters: ${v}`);
     if (f.allowed && f.allowed.length && !f.allowed.includes(v)) out.push(`${f.name} is not an allowed value: ${v}`);
-    if (f.pattern) { let re; try { re = new RegExp(`^(?:${f.pattern})$`); } catch (e) { throw new Error(`The pattern for ${f.name} is not valid.`); } if (!re.test(v)) out.push(`${f.name} does not match the pattern: ${v}`); }
+    if (f.pattern) { let re; try { re = pyRegex(`^(?:${f.pattern})$`); } catch (e) { throw new Error(`The pattern for ${f.name} is not valid.`); } if (!re.test(v)) out.push(`${f.name} does not match the pattern: ${v}`); }
     const lo = num(f.min), hi = num(f.max);
     if (lo !== null || hi !== null) { const x = cleanNumber(v); if (x !== '' && !isNaN(+x)) { if (lo !== null && +x < lo) out.push(`${f.name} is below the minimum of ${lo}: ${v}`); if (hi !== null && +x > hi) out.push(`${f.name} is over the maximum of ${hi}: ${v}`); } }
     return out;
@@ -734,8 +769,11 @@ const SC = (() => {
     return { pairs: pairs.sort((p, q) => q.score - p.score || p.a - q.a), skipped: false };
   }
   const csvCell = v => /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
-  const toCsv = (head, rows, bom = false) => (bom ? '\ufeff' : '') + [head, ...rows].map(r => r.length === 1 && String(r[0]) === '' ? '""' : r.map(v => csvCell(String(v))).join(',')).join('\n') + '\n';
+  /* Client text that Excel would run as a formula gets a leading apostrophe, in files a person opens to review. */
+  const guard = v => /^(?:[=@\t\r]|[+-](?![\p{Nd}\s().,:/$%+-]*$))/u.test(v) ? "'" + v : v;
+  const unguard = v => v.replace(/^'(?=[=@+\t\r-])/, '');
+  const toCsv = (head, rows, review = false) => (review ? '\ufeff' : '') + [head, ...rows].map(r => r.length === 1 && String(r[0]) === '' ? '""' : r.map(v => csvCell(review ? guard(String(v)) : String(v))).join(',')).join('\n') + '\n';
 
-  return { VERSION, load, profile, defaultSteps, clean, STEPS, TYPES, DIMS, DIM_LABEL, suggestMapping, prepare, nearDuplicates, groupSimilar, count, toCsv, strip, LoadError,
+  return { VERSION, load, profile, defaultSteps, clean, STEPS, TYPES, DIMS, DIM_LABEL, suggestMapping, prepare, nearDuplicates, groupSimilar, count, toCsv, unguard, pyRegex, isExcelError, strip, LoadError,
     _t: { cleanNumber, readDate, strftime, dateOrder, repairEncoding, fingerprint, titleCase, splitName, splitCity, formatPhone, formatState, ratio, infer, isAmbiguousDate } };
 })();

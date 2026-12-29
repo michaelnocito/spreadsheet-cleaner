@@ -129,8 +129,11 @@ def normalize_dates(frame, columns, params):
                 unparsed += 1
                 return v
             out = dt.strftime(fmt)
-            if (dt.hour or dt.minute or dt.second) and "%H" not in fmt and "%I" not in fmt:
-                out += dt.strftime(" %H:%M:%S")
+            tail = types.time_tail(v)
+            if "%H" in fmt or "%I" in fmt:
+                return out + tail if fmt.endswith("%S") else out
+            if dt.hour or dt.minute or dt.second or "." in tail:
+                out += dt.strftime(" %H:%M:%S") + tail
             return out
 
         new, changed, samples = _map_column(frame[col], transform)
@@ -179,15 +182,28 @@ def map_values(frame, columns, params):
             return folded.get(v.strip().casefold())
     else:
         find = mapping.get
-    targets = set(mapping.values())
+    # A value that is already one of the new codes counts as matched.
+    targets = {v: v for v in mapping.values()}
+    if params.get("ignore_case"):
+        for v in mapping.values():
+            targets.setdefault(v.strip().casefold(), v)
+
+    def settle(v: str) -> str | None:
+        hit = find(v)
+        if hit is None:
+            hit = targets.get(v)
+        if hit is None and params.get("ignore_case"):
+            hit = targets.get(v.strip().casefold())
+        return hit
+
     for col in columns:
         def transform(v: str) -> str:
-            hit = find(v)
+            hit = settle(v)
             if hit is not None:
                 return hit
-            return v if unmapped == "keep" or v in targets else ""
+            return v if unmapped == "keep" else ""
 
-        missed = sum(1 for v in frame[col] if v != "" and find(v) is None and v not in targets)
+        missed = sum(1 for v in frame[col] if v != "" and settle(v) is None)
         new, changed, samples = _map_column(frame[col], transform)
         if changed:
             frame[col] = new
@@ -209,7 +225,8 @@ def load_crosswalk(path: str | Path) -> dict[str, str]:
         raise ValueError(f"{Path(path).name} needs two columns: from and to.")
     source = names.get("from", frame.columns[0])
     target = names.get("to", frame.columns[1])
-    return {a: b for a, b in zip(frame[source], frame[target]) if a != "" and b != ""}
+    return {text.unguard_formula(a): text.unguard_formula(b)
+            for a, b in zip(frame[source], frame[target]) if a != "" and b != ""}
 
 
 @step("fill_missing")
@@ -249,6 +266,13 @@ def blank_placeholders(frame, columns, params):
 
     return _simple(frame, columns, "blank_placeholders", transform,
                    "Turned placeholder text such as N/A into real blanks.")
+
+
+@step("blank_excel_errors")
+def blank_excel_errors(frame, columns, params):
+    return _simple(frame, columns, "blank_excel_errors",
+                   lambda v: "" if text.is_excel_error(v) else v,
+                   "Cleared failed formulas such as #N/A.")
 
 
 @step("find_replace")

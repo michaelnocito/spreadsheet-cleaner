@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from spreadsheet_cleaner.core import types
+
 # Values that read as "present" but almost always mean missing.
 PLACEHOLDER_NULLS = {"na", "n/a", "null", "none", "nil", "-", "--", "?", "."}
 
@@ -137,8 +139,7 @@ def _cell_text(value: object, number_format: str) -> str:
         return value.strftime("%Y-%m-%d" if value.time() == time(0) else "%Y-%m-%d %H:%M:%S")
     if isinstance(value, date):
         return value.isoformat()
-    text = str(value)
-    return "" if text in ("#N/A", "#DIV/0!", "#REF!", "#VALUE!", "#NAME?", "#NULL!", "#NUM!") else text
+    return str(value)  # an error such as #N/A stays visible, so it can be reported
 
 
 def _open_book(path: Path):
@@ -192,7 +193,8 @@ def detect_header_row(rows: list[list[str]]) -> int:
 
     Conservative on purpose: a row is skipped only when it is nearly empty
     (one cell, or two in a table of five or more columns) and a fuller row
-    follows. An ordinary file always answers 0.
+    follows. An ordinary file always answers 0. When that fuller row reads as
+    data, the short row above it is the header, with some columns left unnamed.
     """
     head = rows[:_HEADER_SCAN_ROWS]
     filled = [sum(1 for v in row if not is_missing(v)) for row in head]
@@ -200,10 +202,18 @@ def detect_header_row(rows: list[list[str]]) -> int:
     if width < 3:
         return next((i for i, n in enumerate(filled) if n), 0)
     limit = 2 if width >= 5 else 1
-    for i, n in enumerate(filled):
-        if n > limit:
-            return i
-    return 0
+    at = next((i for i, n in enumerate(filled) if n > limit), 0)
+    above = [i for i in range(at) if filled[i]]
+    return above[-1] if above and _reads_as_data(head[at]) else at
+
+
+def _reads_as_data(row: list[str]) -> bool:
+    """True when a row holds values, not names. Years and dates can be headings."""
+    cells = [str(v).strip() for v in row if not is_missing(v)]
+    dates = sum(1 for v in cells if types.is_date(v) and types.date_format_of(v) != "Month YYYY")
+    others = any(types.is_email(v) or (types.is_number(v) and not re.fullmatch(r"(?:19|20)\d\d", v))
+                 for v in cells)
+    return others or 0 < dates * 2 < len(cells)
 
 
 def _column_names(header: list[str], width: int) -> list[str]:

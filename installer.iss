@@ -3,7 +3,7 @@
 ; Then compile:         ISCC.exe installer.iss   -> Output\SpreadsheetCleanerSetup.exe
 
 #define AppName "Spreadsheet Cleaner"
-#define AppVersion "0.5.0"
+#define AppVersion "0.5.1"
 #define AppPublisher "Michael Nocito"
 #define AppURL "https://github.com/michaelnocito/spreadsheet-cleaner"
 #define AppExeName "SpreadsheetCleaner.exe"

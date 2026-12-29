@@ -63,7 +63,7 @@ def run_checks(
         series = frame[profile.name]
         raw = _raw_present(series)
         stripped = [v.strip() for v in raw]
-        inference = types.infer(stripped)
+        inference = types.infer([v for v in stripped if not text.is_excel_error(v)])
         _check_validity(profile, inference, stripped, issues, stats)
         _check_conformity(profile, inference, raw, stripped, issues, stats)
         _check_consistency(profile, stripped, issues, stats)
@@ -126,6 +126,23 @@ def _check_completeness(frame, profiles, rows, cols, issues, stats):
                 samples=samples,
                 code="placeholder",
                 fix={"type": "blank_placeholders", "columns": "all"},
+            )
+        )
+
+    errors = [v.strip() for name in frame.columns for v in frame[name] if text.is_excel_error(v)]
+    if errors:
+        stats[Dimension.VALIDITY].affected += len(errors)
+        stats[Dimension.VALIDITY].applicable += len(errors)
+        issues.append(
+            Issue(
+                dimension=Dimension.VALIDITY,
+                severity=Severity.ERROR,
+                title=f"{len(errors)} cell(s) hold an Excel error, not a value",
+                detail="A formula failed in the original file. Ask for the real values, or make them blank.",
+                count=len(errors),
+                samples=list(dict.fromkeys(errors))[:_MAX_SAMPLES],
+                code="excel_errors",
+                fix={"type": "blank_excel_errors", "columns": "all"},
             )
         )
 
