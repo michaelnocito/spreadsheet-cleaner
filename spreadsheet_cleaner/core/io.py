@@ -17,8 +17,10 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from pathlib import Path
+from typing import Any, Sequence
 
 import pandas as pd
+from openpyxl.styles.colors import COLOR_INDEX
 
 from spreadsheet_cleaner.core import types
 from spreadsheet_cleaner.core.colors import color_name, meaningful_colors, theme_colors
@@ -170,7 +172,7 @@ def _open_book(path: Path):
         raise LoadError(f"Could not open {path.name} as an Excel file: {exc}.") from exc
 
 
-def _fill_name(cell, theme: list[str]) -> str:
+def _fill_name(cell: Any, theme: list[str], palette: Sequence[str]) -> str:
     """The color a cell is filled with, as a word, or "" for none and white."""
     fill = getattr(cell, "fill", None)
     if fill is None or fill.fill_type != "solid":
@@ -181,6 +183,8 @@ def _fill_name(cell, theme: list[str]) -> str:
     if color.type == "theme":
         base = theme[color.theme] if color.theme < len(theme) else ""
         return color_name(base) or ("gray" if color.tint < 0 else "")
+    if color.type == "indexed":  # 64 and 65 are the system's own text and background
+        return color_name(palette[color.indexed][-6:]) if color.indexed < min(64, len(palette)) else ""
     return "colored"
 
 
@@ -199,6 +203,7 @@ def _read_excel(
         worksheet = book[target]
         worksheet.reset_dimensions()  # some exports record a wrong sheet size
         theme = theme_colors((book.loaded_theme or b"").decode("utf-8", "replace"))
+        palette = getattr(book, "_colors", None) or COLOR_INDEX  # a workbook can carry its own
         rows: list[list[str]] = []
         colors: dict[int, dict[int, str]] = {}
         by_style: dict[int, str] = {}  # thousands of cells share a few styles
@@ -207,7 +212,7 @@ def _read_excel(
             for j, cell in enumerate(row):
                 style = getattr(cell, "_style_id", 0)
                 if style not in by_style:
-                    by_style[style] = _fill_name(cell, theme)
+                    by_style[style] = _fill_name(cell, theme, palette)
                 if by_style[style]:
                     colors.setdefault(i, {})[j] = by_style[style]
     finally:

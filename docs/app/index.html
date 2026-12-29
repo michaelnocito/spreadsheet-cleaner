@@ -213,11 +213,12 @@ const XLSXLite = (() => {
   const colIndex = ref => { let n = 0; for (const c of ref) { const k = c.charCodeAt(0); if (k < 65 || k > 90) break; n = n * 26 + k - 64; } return n - 1; };
   const texts = xml => [...xml.replace(/<rPh[\s\S]*?<\/rPh>/g, '').matchAll(/<(?:\w+:)?t(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?t>)/g)].map(m => unesc(m[1] || '')).join('');
 
+  const PALETTE = '000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF 800000 008000 000080 808000 800080 008080 C0C0C0 808080 9999FF 993366 FFFFCC CCFFFF 660066 FF8080 0066CC CCCCFF 000080 FF00FF FFFF00 00FFFF 800080 800000 008080 0000FF 00CCFF CCFFFF CCFFCC FFFF99 99CCFF FF99CC CC99FF FFCC99 3366FF 33CCCC 99CC00 FFCC00 FF9900 FF6600 666699 969696 003366 339966 003300 333300 993300 993366 333399 333333'.split(' ');
   /* The word for a cell's fill color, or '' for none and white. */
-  function fillName(xml, theme) {
+  function fillName(xml, theme, palette) {
     if (attr((/<(?:\w+:)?patternFill[^>]*>/.exec(xml) || [''])[0], 'patternType') !== 'solid') return '';
     const c = (/<(?:\w+:)?fgColor[^>]*>/.exec(xml) || [''])[0].replace(/\/?>$/, ' '), rgb = attr(c, 'rgb'), no = attr(c, 'theme');
-    if (attr(c, 'indexed') !== null) return 'colored';
+    const at = attr(c, 'indexed'); if (at !== null) return +at < Math.min(64, palette.length) ? SC.colorName(palette[+at]) : ''; // 64 and 65 are the system's own
     if (no !== null) return SC.colorName(theme[+no] || '') || (+(attr(c, 'tint') || 0) < 0 ? 'gray' : '');
     return attr(c, 'auto') !== null ? 'colored' : SC.colorName((rgb || '00000000').slice(-6));
   }
@@ -233,7 +234,8 @@ const XLSXLite = (() => {
     const shared = []; const ss = await get('xl/sharedStrings.xml'); if (ss) for (const m of ss.matchAll(/<(?:\w+:)?si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?si>)/g)) shared.push(texts(m[1] || ''));
     const st = await get('xl/styles.xml') || '', codes = {}; for (const m of st.matchAll(/<(?:\w+:)?numFmt\s[^>]*>/g)) codes[attr(m[0], 'numFmtId')] = attr(m[0], 'formatCode');
     const th = st ? await get('xl/theme/theme1.xml') || '' : '', theme = ['lt1', 'dk1', 'lt2', 'dk2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6'].map(k => (new RegExp(`<a:${k}>\\s*<a:(?:srgbClr val|sysClr [^>]*lastClr)="([0-9A-Fa-f]{6})"`).exec(th) || ['', ''])[1]);
-    const fills = ((/<(?:\w+:)?fills[\s>][\s\S]*?<\/(?:\w+:)?fills>/.exec(st) || [''])[0].match(/<(?:\w+:)?fill>[\s\S]*?<\/(?:\w+:)?fill>|<(?:\w+:)?fill\/>/g) || []).map(f => fillName(f, theme));
+    const own = ((/<(?:\w+:)?indexedColors>[\s\S]*?<\/(?:\w+:)?indexedColors>/.exec(st) || [''])[0].match(/<(?:\w+:)?rgbColor\s[^>]*>/g) || []).map(x => (attr(x, 'rgb') || '').slice(-6)), palette = own.length ? own : PALETTE;
+    const fills = ((/<(?:\w+:)?fills[\s>][\s\S]*?<\/(?:\w+:)?fills>/.exec(st) || [''])[0].match(/<(?:\w+:)?fill>[\s\S]*?<\/(?:\w+:)?fill>|<(?:\w+:)?fill\/>/g) || []).map(f => fillName(f, theme, palette));
     const xfs = ((/<(?:\w+:)?cellXfs[\s\S]*?<\/(?:\w+:)?cellXfs>/.exec(st) || [''])[0].match(/<(?:\w+:)?xf[\s/>][^>]*/g) || []).map(x => { const id = +(attr(x, 'numFmtId') || 0), code = codes[id]; return { date: isDateFormat(id, code), pad: code && /^0{2,}$/.test(code) ? code.length : 0, fill: fills[+(attr(x, 'fillId') || 0)] || '' }; });
     let path = target[pick.id].replace(/^\//, ''); if (!path.startsWith('xl/')) path = 'xl/' + path;
     const xml = await get(path); if (xml === null) throw fail();
@@ -430,11 +432,13 @@ const SC = (() => {
     return mf && df ? 'mixed' : mf ? 'month_first' : df ? 'day_first' : 'unknown';
   }
   const isScientific = v => /^-?\d(?:\.\d+)?[eE]\+\d{1,3}$/.test(strip(v));
+  /* "USD 75" and "US$75" are amounts. "US-1001", "US 66" and "CAD200" are more likely codes. */
   const CODES = 'USD|CAD|AUD|NZD|EUR|GBP|JPY|CHF|INR|MXN|SEK|NOK|DKK|SGD|HKD|ZAR|BRL|PLN';
-  const CODE_RE = new RegExp(`^(-?\\(?)(?:${CODES}|US)[\\s]*(?=[-$\\u20ac\\u00a3\\u00a5\\d.(])|(?<=[\\d.)])[\\s]*(?:${CODES})(?=\\)?$)`, 'gi');
+  const CODE_RE = new RegExp(`^(-?\\(?)(?:(?:${CODES})(?:\\s+(?=[-$\\u20ac\\u00a3\\u00a5\\d.(])|(?=[$\\u20ac\\u00a3\\u00a5]))|US(?=\\$))|(?<=[\\d.)])[\\s]*(?:${CODES})(?=\\)?$)`, 'gi');
   const dropCode = v => v.replace(CODE_RE, (m, a) => a || '');
   /* An amount written short, like 48k or $1.5K. */
-  const isThousands = v => /^\(?-?[$\u20ac\u00a3\u00a5]?\s*-?\d[\d,]*(?:\.\d+)?\s*[kK]\)?$/.test(dropCode(strip(v)));
+  const SHORT = '[0-9][0-9,]*(?:\\.[0-9]+)?[ \\u00a0]*[kK]', SIGN = '[$\\u20ac\\u00a3\\u00a5]';
+  const THOUSANDS = new RegExp(`^(?:(?:-?${SIGN}?|${SIGN} ?-) ?${SHORT}|\\(${SIGN}? ?${SHORT}\\))$`), isThousands = v => THOUSANDS.test(dropCode(strip(v)));
   function expandThousands(value) {
     const v = cleanNumber(dropCode(strip(value)).replace(/k/gi, '')), neg = v.startsWith('-'), [a, b = ''] = v.replace('-', '').split('.');
     const whole = (a + b.padEnd(3, '0').slice(0, 3)).replace(/^0+(?=\d)/, ''), rest = b.slice(3).replace(/0+$/, '');
@@ -608,20 +612,27 @@ const SC = (() => {
       }
       return usualShape.get(j);
     };
+    let group = new Map(); const whole = new Map(); // each column's sum since the last heading or total, and in all
+    const amount = v => !v ? null : isThousands(v) ? +expandThousands(v) : isNumber(v) ? +cleanNumber(v) : null;
+    const add = row => row.forEach((v, j) => { const x = amount(v); if (x !== null) for (const s of [group, whole]) s.set(j, (s.get(j) || 0) + x); });
+    const addsUp = row => row.some((v, j) => { const x = amount(v); return x !== null && [group, whole].some(s => s.has(j) && Math.abs(s.get(j) - x) < 0.01); });
     let last = -1; filled.forEach((n, i) => { if (n * 2 >= usual) last = i; });
     cells.forEach((row, i) => {
       const n = filled[i], same = row.filter((v, j) => v && cf(v) === names[j]).length;
-      if (same >= 2 && same * 5 >= n * 4) return found.push({ i, kind: 'repeated header', sure: true });
-      if (usual < 3 || n >= usual) return;
+      if (same >= 2 && same * 5 >= n * 4) { found.push({ i, kind: 'repeated header', sure: true }); group = new Map(); return; }
+      if (!n) return; // a step can empty a row
+      if (usual < 3 || n >= usual) return add(row);
       if (n >= 2) {
         const others = row.filter(v => v && !TOTAL_RE.test(v)), numeric = others.filter(isNumber);
         // A value that fits an ID column means a real record that says "Total" somewhere.
-        if (row.some((v, j) => v && shapeAt(j) === shapeOf(v) && (j === 0 || shapeOf(v).includes('A')))) return;
-        if (others.length < n && numeric.length && (n <= Math.max(2, Math.floor(usual / 2)) || numeric.length === others.length)) found.push({ i, kind: 'total', sure: true });
-        return;
+        if (row.some((v, j) => v && shapeAt(j) === shapeOf(v) && (j === 0 || shapeOf(v).includes('A')))) return add(row);
+        if (!(others.length < n && numeric.length && (n <= Math.max(2, Math.floor(usual / 2)) || numeric.length === others.length))) return add(row);
+        // "Total" alone can be a real value, so it needs an amount that adds up.
+        const sure = row.some(v => v && TOTAL_RE.test(v) && !/^totals?\s*:?$/i.test(v)) || addsUp(row);
+        found.push({ i, kind: 'total', sure }); if (sure) group = new Map(); else add(row); return;
       }
       const j = row.findIndex(Boolean), v = row[j], s = shapeAt(j);
-      found.push({ i, kind: i < last ? 'section heading' : 'note', sure: s !== null && shapeOf(v) !== s && (/\s/.test(v) || !/\p{Nd}/u.test(v)) });
+      found.push({ i, kind: i < last ? 'section heading' : 'note', sure: s !== null && shapeOf(v) !== s && (/\s/.test(v) || !/\p{Nd}/u.test(v)) }); group = new Map();
     });
     return found;
   }
@@ -750,7 +761,7 @@ const SC = (() => {
       const f = extra.filter(r => r.sure === sure); if (!f.length) continue;
       const samples = f.slice(0, 6).map(r => `Row ${whole.nums[r.i]}: ${[...whole.rows[r.i].filter(Boolean).join(' | ')].slice(0, 60).join('')}`);
       if (sure) add('structure', 'error', 'extra_rows', `${f.length} row(s) are not records`, `Found ${describeRows(f)}. Counted as records, they would load as junk.`, { count: f.length, samples, fix: { type: 'remove_extra_rows', columns: 'all' }, safe: true });
-      else add('structure', 'warning', 'lone_values', `${f.length} row(s) hold one value and nothing else`, 'They may be headings or notes, or records that are missing the rest.', { count: f.length, samples, fix: { type: 'remove_extra_rows', columns: 'all', lone: true } });
+      else add('structure', 'warning', 'lone_values', `${f.length} row(s) may not be records`, 'They hold one value, or say Total. They may be headings, notes, or records that are missing the rest.', { count: f.length, samples, fix: { type: 'remove_extra_rows', columns: 'all', lone: true } });
     }
     const n = t.rows.length;
     const raw = t.cols.map((_, j) => t.rows.map(r => r[j]).filter(v => !isMissing(v)));
@@ -860,7 +871,7 @@ const SC = (() => {
       const mail = c.type === 'email';
       if (s.length && (looksLikeKey(c.name) || mail)) {
         // A column that repeats a lot is a link to another list, such as a company ID on every deal.
-        const k = mail ? s.map(cf) : s, counts = count(k), dup = k.length - counts.size, isKey = counts.size >= (mail ? 0.85 : ownKey ? 0.97 : j === 0 || nameWords(c.name) === 'id' ? 0.5 : 0.9) * k.length;
+        const k = mail ? s.map(cf) : s, counts = count(k), dup = k.length - counts.size, isKey = counts.size >= (nameWords(c.name) === 'id' ? 0 : mail ? 0.85 : ownKey ? 0.97 : j === 0 ? 0.5 : 0.9) * k.length;
         if (isKey) { if (!mail) ownKey = ownKey || c.name; stats.uniqueness[0] += dup; stats.uniqueness[1] += k.length; }
         if (dup && isKey) add('uniqueness', 'error', 'duplicate_key', mail ? `${dup} row(s) reuse an address already in '${c.name}'` : `'${c.name}' looks like an identifier but has ${dup} duplicate value(s)`, 'A key must be unique before it can load. Check that these are the same record before merging.', one({ count: dup, samples: [...counts].filter(x => x[1] > 1).map(x => x[0]).slice(0, 6), fix: { type: 'dedupe_rows', columns: 'all', keys: [c.name], keep: 'most_complete', merge: true } }));
       }
@@ -1265,7 +1276,7 @@ ${near && near.pairs.length ? `<h2>Rows that look almost the same</h2>${table(['
 const Core = (() => {
   'use strict';
   let raw = null, before = null, done = null, prep = null, target = null, bytes = null, fileName = '';
-  const lists = new Map(); // other files a field is checked against: file name -> table
+  const lists = new Map(); let listNo = 0; // other files a field is checked against
 
   const columnValues = (t, name) => { const j = t.cols.indexOf(name); return j < 0 ? [] : t.rows.map(r => r[j]); };
   const meta = () => ({ name: fileName, sheet: raw.sheet, sheets: raw.sheets, header: raw.header, rows: raw.rows.length, cols: raw.cols, blank: raw.blank });
@@ -1307,7 +1318,7 @@ const Core = (() => {
   const listsFor = tg => {
     const out = {};
     for (const f of tg.fields) {
-      const L = f.lookup && lists.get(f.lookup.file); if (!L || !L.cols.includes(f.lookup.column)) continue;
+      const L = f.lookup && lists.get(f.lookup.ref); if (!L || !L.cols.includes(f.lookup.column)) continue;
       const j = L.cols.indexOf(f.lookup.column); out[f.name] = new Set(L.rows.map(r => SC.strip(r[j])).filter(Boolean));
     }
     return out;
@@ -1333,9 +1344,9 @@ const Core = (() => {
     },
     /* A second file to check a field against, such as the company list a deal points to. */
     async list({ data, name, field, source }) {
-      const t = await SC.load(new Uint8Array(data), name); lists.set(name, t);
+      const t = await SC.load(new Uint8Array(data), name); const ref = ++listNo; lists.set(ref, t);
       const m = SC.suggestMapping([field, source].filter(Boolean), t.cols).find(x => x.source);
-      return { cols: t.cols, column: m ? m.source : t.cols[0] };
+      return { ref, cols: t.cols, column: m ? m.source : t.cols[0] };
     },
     run({ steps, target: tg }) {
       done = SC.clean(raw, steps); target = tg; prep = null;
@@ -1349,7 +1360,7 @@ const Core = (() => {
           fields: target.fields.map((f, k) => {
             const j = done.table.cols.indexOf(f.source), bad = prep.badFields.filter(b => b.includes(k)).length; let loose = [];
             if (j >= 0 && f.allowed && f.allowed.length) loose = [...SC.count(done.table.rows.map(r => SC.strip(r[j])).filter(Boolean))].filter(([v]) => !f.allowed.includes(v)).sort((a, b) => b[1] - a[1]).slice(0, 60);
-            const L = f.lookup && lists.get(f.lookup.file);
+            const L = f.lookup && lists.get(f.lookup.ref);
             return { source: f.source, reason: f.reason, bad, loose, listCols: L ? L.cols : null };
           }),
           ready: prep.ready.length, fix: prep.fix.length, reasons: prep.reasons, unused: prep.unused, empty: prep.empty,
@@ -1515,7 +1526,7 @@ async function takeFile(f) {
 }
 function applySetup(d) {
   S.steps = d.steps.filter(s => SC.STEPS[s.type]).map(withId);
-  S.target = Array.isArray(d.fields) ? { target: d.target || 'Target system', fields: d.fields.map(f => { const o = { ...f, source: f.source ?? f.name, auto: false }; if (d.key && f.name === d.key) o.unique = o.required = true; delete o.map_file; return o; }) } : null;
+  S.target = Array.isArray(d.fields) ? { target: d.target || 'Target system', fields: d.fields.map(f => { const o = { ...f, source: f.source ?? f.name, auto: false }; if (o.lookup) o.lookup = { file: o.lookup.file, column: o.lookup.column }; if (d.key && f.name === d.key) o.unique = o.required = true; delete o.map_file; return o; }) } : null;
 }
 function chooseFile(accept, then) { const i = $('#file'); i.value = ''; i.accept = accept; i.onchange = () => { if (i.files[0]) then(i.files[0]); }; i.click(); }
 
@@ -1596,7 +1607,7 @@ function ruleForm(f, i, x) {
   <div class="grid2"><label class="f">Kind<select id="type-${i}" data-ch="rule" data-k="${i}" data-r="type">${SC.TYPES.map(t => `<option value="${t}"${(f.type || 'text') === t ? ' selected' : ''}>${TYPE[t]}</option>`).join('')}</select></label>${inp('max_length', 'Longest length', 'number', 'min="1" inputmode="numeric"')}</div>
   <label class="f">Allowed values<small>Separate with commas</small><input id="allowed-${i}" data-ch="rule" data-k="${i}" data-r="allowed" value="${esc((f.allowed || []).join(', '))}"></label>
   ${loose.length ? `<fieldset class="f"><legend>Match your values to theirs</legend><div class="vals">${loose.map(([v, n], j) => `<div><span>${esc(v)} <small>${many(n, 'row')}</small></span><select id="m-${i}-${j}" aria-label="New value for ${esc(v)}" data-ch="mapval" data-k="${i}" data-v="${esc(v)}"><option value="">No match yet</option>${f.allowed.map(a => `<option${map[v] === a ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></div>`).join('')}</div>${loose.some(([v]) => !map[v] && guess(v, f.allowed)) ? `<button type="button" class="btn" data-act="guess" data-k="${i}">Fill in the likely matches</button>` : ''}</fieldset>` : ''}
-  <div class="f"><b>Must be in another list</b><small>Such as a company ID that has to exist in the company file</small>${f.lookup ? x.listCols ? `<label class="row"><span>In ${esc(f.lookup.file)}, column</span><select id="look-${i}" data-ch="lookcol" data-k="${i}">${x.listCols.map(c => `<option${c === f.lookup.column ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : `<p class="help">Open ${esc(f.lookup.file)} again to run this check.</p>` : ''}<div class="row"><button type="button" class="btn" id="lookup-${i}" data-act="lookup" data-k="${i}">${f.lookup ? x.listCols ? 'Use another file' : 'Open it' : 'Choose the file'}</button>${f.lookup ? `<button type="button" class="btn quiet" data-act="nolookup" data-k="${i}">Stop checking</button>` : ''}</div></div>
+  <div class="f"><b>Must be in another list</b><small>Such as a company ID that has to exist in the company file</small>${f.lookup ? x.listCols ? `<label class="row"><span>In ${esc(f.lookup.file)}, column</span><select id="look-${i}" data-ch="lookcol" data-k="${i}">${x.listCols.includes(f.lookup.column) ? '' : '<option value="" selected>Choose a column</option>'}${x.listCols.map(c => `<option${c === f.lookup.column ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : `<p class="help">Open ${esc(f.lookup.file)} again to run this check.</p>` : ''}<div class="row"><button type="button" class="btn" id="lookup-${i}" data-act="lookup" data-k="${i}">${f.lookup ? x.listCols ? 'Use another file' : 'Open it' : 'Choose the file'}</button>${f.lookup ? `<button type="button" class="btn quiet" data-act="nolookup" data-k="${i}">Stop checking</button>` : ''}</div></div>
   <details data-keep="more${i}"${S.open.has('more' + i) ? ' open' : ''}><summary>More rules</summary><div><div class="grid2">${inp('min', 'Smallest number', 'number', 'step="any"')}${inp('max', 'Largest number', 'number', 'step="any"')}</div>${inp('default', 'Use this when blank')}${inp('pattern', 'Pattern (regular expression)', 'text', 'autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="C-[0-9]{4}"')}</div></details>
   <button type="button" class="btn quiet" data-act="dropfield" data-k="${i}">Remove this field</button>`;
 }
@@ -1605,13 +1616,13 @@ function guess(v, allowed) { const a = v.toLowerCase(), same = allowed.filter(x 
 function getTab() {
   const r = S.res, t = r.target, seg = `<div class="row"><span id="fmt">File type</span><span class="seg" role="group" aria-labelledby="fmt">${['csv', 'xlsx'].map(f => `<button type="button" id="fmt-${f}" data-act="format" data-f="${f}" aria-pressed="${S.format === f}">${f === 'csv' ? 'CSV' : 'Excel'}</button>`).join('')}</span></div>`;
   const dl = (what, name, sub, ext) => `<button type="button" id="dl-${what}" data-act="save" data-w="${what}"><span><b>${name}</b><span>${sub}</span></span><i>${ext}</i></button>`, ext = S.format === 'csv' ? 'CSV' : 'Excel';
-  const sum = t ? t.ready + t.fix : r.rows, ok = sum + r.removed + r.extra === S.file.rows, open = t ? S.target.fields.filter((f, i) => f.lookup && !t.fields[i].listCols) : [];
+  const sum = t ? t.ready + t.fix : r.rows, ok = sum + r.removed + r.extra === S.file.rows, open = t ? S.target.fields.filter((f, i) => f.lookup && !(t.fields[i].listCols || []).includes(f.lookup.column)) : [];
   const near = S.near ? (S.near.skipped ? '<p class="help">This check stops at 5,000 rows. Filter the file and check it in parts.</p>' : S.near.pairs.length ? `<ul class="steps">${S.near.pairs.slice(0, 30).map(p => `<li style="grid-template-columns:1fr"><span><b>Row ${p.a} and row ${p.b}</b>, ${Math.round(p.score * 100)}% alike<small>${esc(p.ta)}</small><small>${esc(p.tb)}</small></span></li>`).join('')}</ul>` : '<p class="help">No rows look almost the same.</p>') : '<button type="button" class="btn" id="near" data-act="near">Look for them</button>';
-  return `${t ? `<h2>${t.fix ? `${num(t.ready)} of ${many(sum, 'row')} ready` : t.ready ? 'Every row is ready to load' : 'No rows to load'}</h2>
-    <div class="tally${r.extra ? ' four' : ''}"><div><b>${num(t.ready)}</b><span>ready to load</span></div><div><b>${num(t.fix)}</b><span>to fix</span></div><div><b>${num(r.removed)}</b><span>copies removed</span></div>${r.extra ? `<div><b>${num(r.extra)}</b><span>not records</span></div>` : ''}</div>${open.length ? `<p class="err" role="alert">Not checked: ${open.map(f => `${esc(f.name)} needs ${esc(f.lookup.file)}`).join(', ')}. Open it in that field's rules on the Match tab.</p>` : ''}`
+  return `${t ? `<h2>${open.length ? 'One check is still open' : t.fix ? `${num(t.ready)} of ${many(sum, 'row')} ready` : t.ready ? 'Every row is ready to load' : 'No rows to load'}</h2>
+    <div class="tally${r.extra ? ' four' : ''}"><div><b>${num(t.ready)}</b><span>ready to load</span></div><div><b>${num(t.fix)}</b><span>to fix</span></div><div><b>${num(r.removed)}</b><span>copies removed</span></div>${r.extra ? `<div><b>${num(r.extra)}</b><span>not records</span></div>` : ''}</div>${open.length ? `<p class="err" role="alert">Not checked: ${open.map(f => `${esc(f.name)} needs ${esc(f.lookup.file)}`).join(', ')}. Open it in that field's rules on the Match tab, or stop checking there.</p>` : ''}`
     : `<h2>Your cleaned file</h2><p class="lede">${many(r.changes, 'change')} made. <button type="button" class="btn quiet" style="padding:0" data-tab="match">Match it to a new system</button> to also split out the rows it would refuse.</p>`}
   <p class="help">Row check: ${num(S.file.rows)} in the file = ${t ? `${num(t.ready)} ready + ${num(t.fix)} to fix` : `${num(r.rows)} cleaned`} + ${num(r.removed)} copies removed${r.extra ? ` + ${num(r.extra)} rows that are not records` : ''}. ${ok ? 'It adds up.' : 'It does not add up. Please report this.'}</p>
-  ${seg}<div class="dl">${t ? `<button type="button" class="btn go big wide" id="dl-ready" data-act="save" data-w="ready"${t.ready ? '' : ' disabled'}>Download the load-ready file</button>${t.fix ? dl('fix', 'Rows to fix', 'Row numbers and reasons, to send back', ext) : ''}` : `<button type="button" class="btn go big wide" id="dl-cleaned" data-act="save" data-w="cleaned">Download the cleaned file</button>`}
+  ${seg}<div class="dl">${t ? `<button type="button" class="btn go big wide" id="dl-ready" data-act="save" data-w="ready"${t.ready && !open.length ? '' : ' disabled'}>Download the load-ready file</button>${t.fix ? dl('fix', 'Rows to fix', 'Row numbers and reasons, to send back', ext) : ''}` : `<button type="button" class="btn go big wide" id="dl-cleaned" data-act="save" data-w="cleaned">Download the cleaned file</button>`}
   ${dl('report', 'Report to sign off', 'Before and after, changes, and open problems', 'HTML')}${r.cellCount || r.removed || r.extra ? dl('log', 'Change log', `${many(r.cellCount, 'cell')} before and after`, ext) : ''}${dl('setup', 'Setup for next time', 'Repeats these choices here or in the Python app', 'JSON')}${t ? dl('cleaned', 'Cleaned file', 'With your own column names', ext) : ''}</div>
   ${t && t.reasons.length ? `<div class="card"><h3>Why rows need a fix</h3><ul class="steps">${t.reasons.slice(0, 12).map(x => `<li><span>${esc(x[0])}<small>${many(x[1], 'row')}</small></span><button type="button" class="btn quiet" data-act="reason" data-r="${esc(x[0])}">Show</button></li>`).join('')}</ul></div>` : ''}
   <div class="card"><h3>Rows that look almost the same</h3>${S.near ? '' : '<p>The same person typed in twice, with a small difference.</p>'}${near}</div>`;
@@ -1742,7 +1753,9 @@ const ACT = {
   cleartarget: () => { S.target = null; S.open.clear(); return run(); },
   lookup: b => chooseFile('.csv,.tsv,.txt,.xlsx,.xlsm', async f => {
     const t = S.target && S.target.fields[+b.dataset.k]; if (!t) return;
-    try { const was = t.lookup, r = await call('list', { data: await f.arrayBuffer(), name: f.name, field: t.name, source: t.source }); t.lookup = { file: f.name, column: was && r.cols.includes(was.column) ? was.column : r.column }; } catch (e) { S.error = e.message; return draw(); }
+    try { const was = t.lookup, r = await call('list', { data: await f.arrayBuffer(), name: f.name, field: t.name, source: t.source }); t.lookup = { file: f.name, ref: r.ref, column: was && r.cols.includes(was.column) ? was.column : r.column };
+      for (const o of S.target.fields) if (o.lookup && !o.lookup.ref && o.lookup.file === f.name) o.lookup.ref = r.ref; // one file can serve several fields of a saved setup
+     } catch (e) { S.error = e.message; return draw(); }
     await run(); const n = S.res.target.fields[+b.dataset.k].bad; say(n ? `${many(n, 'row')} to fix in ${t.name}.` : `Every ${t.name} is in ${f.name}.`);
   }),
   nolookup: b => { delete S.target.fields[+b.dataset.k].lookup; return run('No longer checked.'); },

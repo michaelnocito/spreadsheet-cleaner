@@ -3,7 +3,7 @@
 const Core = (() => {
   'use strict';
   let raw = null, before = null, done = null, prep = null, target = null, bytes = null, fileName = '';
-  const lists = new Map(); // other files a field is checked against: file name -> table
+  const lists = new Map(); let listNo = 0; // other files a field is checked against
 
   const columnValues = (t, name) => { const j = t.cols.indexOf(name); return j < 0 ? [] : t.rows.map(r => r[j]); };
   const meta = () => ({ name: fileName, sheet: raw.sheet, sheets: raw.sheets, header: raw.header, rows: raw.rows.length, cols: raw.cols, blank: raw.blank });
@@ -45,7 +45,7 @@ const Core = (() => {
   const listsFor = tg => {
     const out = {};
     for (const f of tg.fields) {
-      const L = f.lookup && lists.get(f.lookup.file); if (!L || !L.cols.includes(f.lookup.column)) continue;
+      const L = f.lookup && lists.get(f.lookup.ref); if (!L || !L.cols.includes(f.lookup.column)) continue;
       const j = L.cols.indexOf(f.lookup.column); out[f.name] = new Set(L.rows.map(r => SC.strip(r[j])).filter(Boolean));
     }
     return out;
@@ -71,9 +71,9 @@ const Core = (() => {
     },
     /* A second file to check a field against, such as the company list a deal points to. */
     async list({ data, name, field, source }) {
-      const t = await SC.load(new Uint8Array(data), name); lists.set(name, t);
+      const t = await SC.load(new Uint8Array(data), name); const ref = ++listNo; lists.set(ref, t);
       const m = SC.suggestMapping([field, source].filter(Boolean), t.cols).find(x => x.source);
-      return { cols: t.cols, column: m ? m.source : t.cols[0] };
+      return { ref, cols: t.cols, column: m ? m.source : t.cols[0] };
     },
     run({ steps, target: tg }) {
       done = SC.clean(raw, steps); target = tg; prep = null;
@@ -87,7 +87,7 @@ const Core = (() => {
           fields: target.fields.map((f, k) => {
             const j = done.table.cols.indexOf(f.source), bad = prep.badFields.filter(b => b.includes(k)).length; let loose = [];
             if (j >= 0 && f.allowed && f.allowed.length) loose = [...SC.count(done.table.rows.map(r => SC.strip(r[j])).filter(Boolean))].filter(([v]) => !f.allowed.includes(v)).sort((a, b) => b[1] - a[1]).slice(0, 60);
-            const L = f.lookup && lists.get(f.lookup.file);
+            const L = f.lookup && lists.get(f.lookup.ref);
             return { source: f.source, reason: f.reason, bad, loose, listCols: L ? L.cols : null };
           }),
           ready: prep.ready.length, fix: prep.fix.length, reasons: prep.reasons, unused: prep.unused, empty: prep.empty,

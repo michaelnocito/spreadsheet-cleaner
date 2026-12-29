@@ -143,11 +143,13 @@ const SC = (() => {
     return mf && df ? 'mixed' : mf ? 'month_first' : df ? 'day_first' : 'unknown';
   }
   const isScientific = v => /^-?\d(?:\.\d+)?[eE]\+\d{1,3}$/.test(strip(v));
+  /* "USD 75" and "US$75" are amounts. "US-1001", "US 66" and "CAD200" are more likely codes. */
   const CODES = 'USD|CAD|AUD|NZD|EUR|GBP|JPY|CHF|INR|MXN|SEK|NOK|DKK|SGD|HKD|ZAR|BRL|PLN';
-  const CODE_RE = new RegExp(`^(-?\\(?)(?:${CODES}|US)[\\s]*(?=[-$\\u20ac\\u00a3\\u00a5\\d.(])|(?<=[\\d.)])[\\s]*(?:${CODES})(?=\\)?$)`, 'gi');
+  const CODE_RE = new RegExp(`^(-?\\(?)(?:(?:${CODES})(?:\\s+(?=[-$\\u20ac\\u00a3\\u00a5\\d.(])|(?=[$\\u20ac\\u00a3\\u00a5]))|US(?=\\$))|(?<=[\\d.)])[\\s]*(?:${CODES})(?=\\)?$)`, 'gi');
   const dropCode = v => v.replace(CODE_RE, (m, a) => a || '');
   /* An amount written short, like 48k or $1.5K. */
-  const isThousands = v => /^\(?-?[$\u20ac\u00a3\u00a5]?\s*-?\d[\d,]*(?:\.\d+)?\s*[kK]\)?$/.test(dropCode(strip(v)));
+  const SHORT = '[0-9][0-9,]*(?:\\.[0-9]+)?[ \\u00a0]*[kK]', SIGN = '[$\\u20ac\\u00a3\\u00a5]';
+  const THOUSANDS = new RegExp(`^(?:(?:-?${SIGN}?|${SIGN} ?-) ?${SHORT}|\\(${SIGN}? ?${SHORT}\\))$`), isThousands = v => THOUSANDS.test(dropCode(strip(v)));
   function expandThousands(value) {
     const v = cleanNumber(dropCode(strip(value)).replace(/k/gi, '')), neg = v.startsWith('-'), [a, b = ''] = v.replace('-', '').split('.');
     const whole = (a + b.padEnd(3, '0').slice(0, 3)).replace(/^0+(?=\d)/, ''), rest = b.slice(3).replace(/0+$/, '');
@@ -321,20 +323,27 @@ const SC = (() => {
       }
       return usualShape.get(j);
     };
+    let group = new Map(); const whole = new Map(); // each column's sum since the last heading or total, and in all
+    const amount = v => !v ? null : isThousands(v) ? +expandThousands(v) : isNumber(v) ? +cleanNumber(v) : null;
+    const add = row => row.forEach((v, j) => { const x = amount(v); if (x !== null) for (const s of [group, whole]) s.set(j, (s.get(j) || 0) + x); });
+    const addsUp = row => row.some((v, j) => { const x = amount(v); return x !== null && [group, whole].some(s => s.has(j) && Math.abs(s.get(j) - x) < 0.01); });
     let last = -1; filled.forEach((n, i) => { if (n * 2 >= usual) last = i; });
     cells.forEach((row, i) => {
       const n = filled[i], same = row.filter((v, j) => v && cf(v) === names[j]).length;
-      if (same >= 2 && same * 5 >= n * 4) return found.push({ i, kind: 'repeated header', sure: true });
-      if (usual < 3 || n >= usual) return;
+      if (same >= 2 && same * 5 >= n * 4) { found.push({ i, kind: 'repeated header', sure: true }); group = new Map(); return; }
+      if (!n) return; // a step can empty a row
+      if (usual < 3 || n >= usual) return add(row);
       if (n >= 2) {
         const others = row.filter(v => v && !TOTAL_RE.test(v)), numeric = others.filter(isNumber);
         // A value that fits an ID column means a real record that says "Total" somewhere.
-        if (row.some((v, j) => v && shapeAt(j) === shapeOf(v) && (j === 0 || shapeOf(v).includes('A')))) return;
-        if (others.length < n && numeric.length && (n <= Math.max(2, Math.floor(usual / 2)) || numeric.length === others.length)) found.push({ i, kind: 'total', sure: true });
-        return;
+        if (row.some((v, j) => v && shapeAt(j) === shapeOf(v) && (j === 0 || shapeOf(v).includes('A')))) return add(row);
+        if (!(others.length < n && numeric.length && (n <= Math.max(2, Math.floor(usual / 2)) || numeric.length === others.length))) return add(row);
+        // "Total" alone can be a real value, so it needs an amount that adds up.
+        const sure = row.some(v => v && TOTAL_RE.test(v) && !/^totals?\s*:?$/i.test(v)) || addsUp(row);
+        found.push({ i, kind: 'total', sure }); if (sure) group = new Map(); else add(row); return;
       }
       const j = row.findIndex(Boolean), v = row[j], s = shapeAt(j);
-      found.push({ i, kind: i < last ? 'section heading' : 'note', sure: s !== null && shapeOf(v) !== s && (/\s/.test(v) || !/\p{Nd}/u.test(v)) });
+      found.push({ i, kind: i < last ? 'section heading' : 'note', sure: s !== null && shapeOf(v) !== s && (/\s/.test(v) || !/\p{Nd}/u.test(v)) }); group = new Map();
     });
     return found;
   }
@@ -463,7 +472,7 @@ const SC = (() => {
       const f = extra.filter(r => r.sure === sure); if (!f.length) continue;
       const samples = f.slice(0, 6).map(r => `Row ${whole.nums[r.i]}: ${[...whole.rows[r.i].filter(Boolean).join(' | ')].slice(0, 60).join('')}`);
       if (sure) add('structure', 'error', 'extra_rows', `${f.length} row(s) are not records`, `Found ${describeRows(f)}. Counted as records, they would load as junk.`, { count: f.length, samples, fix: { type: 'remove_extra_rows', columns: 'all' }, safe: true });
-      else add('structure', 'warning', 'lone_values', `${f.length} row(s) hold one value and nothing else`, 'They may be headings or notes, or records that are missing the rest.', { count: f.length, samples, fix: { type: 'remove_extra_rows', columns: 'all', lone: true } });
+      else add('structure', 'warning', 'lone_values', `${f.length} row(s) may not be records`, 'They hold one value, or say Total. They may be headings, notes, or records that are missing the rest.', { count: f.length, samples, fix: { type: 'remove_extra_rows', columns: 'all', lone: true } });
     }
     const n = t.rows.length;
     const raw = t.cols.map((_, j) => t.rows.map(r => r[j]).filter(v => !isMissing(v)));
@@ -573,7 +582,7 @@ const SC = (() => {
       const mail = c.type === 'email';
       if (s.length && (looksLikeKey(c.name) || mail)) {
         // A column that repeats a lot is a link to another list, such as a company ID on every deal.
-        const k = mail ? s.map(cf) : s, counts = count(k), dup = k.length - counts.size, isKey = counts.size >= (mail ? 0.85 : ownKey ? 0.97 : j === 0 || nameWords(c.name) === 'id' ? 0.5 : 0.9) * k.length;
+        const k = mail ? s.map(cf) : s, counts = count(k), dup = k.length - counts.size, isKey = counts.size >= (nameWords(c.name) === 'id' ? 0 : mail ? 0.85 : ownKey ? 0.97 : j === 0 ? 0.5 : 0.9) * k.length;
         if (isKey) { if (!mail) ownKey = ownKey || c.name; stats.uniqueness[0] += dup; stats.uniqueness[1] += k.length; }
         if (dup && isKey) add('uniqueness', 'error', 'duplicate_key', mail ? `${dup} row(s) reuse an address already in '${c.name}'` : `'${c.name}' looks like an identifier but has ${dup} duplicate value(s)`, 'A key must be unique before it can load. Check that these are the same record before merging.', one({ count: dup, samples: [...counts].filter(x => x[1] > 1).map(x => x[0]).slice(0, 6), fix: { type: 'dedupe_rows', columns: 'all', keys: [c.name], keep: 'most_complete', merge: true } }));
       }

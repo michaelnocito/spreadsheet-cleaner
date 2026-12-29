@@ -128,15 +128,15 @@ def check_extra_rows(
         else:
             issues.append(Issue(
                 dimension=Dimension.STRUCTURE, severity=Severity.WARNING,
-                title=f"{len(rows)} row(s) hold one value and nothing else",
-                detail="They may be headings or notes, or records that are missing the rest.",
+                title=f"{len(rows)} row(s) may not be records",
+                detail="They hold one value, or say Total. They may be headings, notes, or records that are missing the rest.",
                 count=len(rows), samples=samples, code="lone_values",
                 fix={"type": "remove_extra_rows", "columns": "all", "lone": True},
             ))
     return issues
 
 
-def _check_colors(table, issues):
+def _check_colors(table: LoadedTable, issues: list[Issue]) -> None:
     colors = {n: table.row_colors[n] for n in table.row_numbers if n in table.row_colors}
     if not colors:
         return
@@ -258,7 +258,9 @@ def _check_validity(profile, inference, stripped, issues, stats):
     )
 
 
-def _check_amounts(profile, stripped, issues, stats):
+def _check_amounts(
+    profile: ColumnProfile, stripped: list[str], issues: list[Issue], stats: dict[Dimension, DimensionStat]
+) -> None:
     """Amounts written short, and amounts in more than one currency."""
     short = [v for v in stripped if types.is_thousands(v)]
     named = [types.currency_of(v) for v in stripped]
@@ -386,9 +388,10 @@ def _check_key_uniqueness(profile, stripped, own_key, first_column, issues, stat
     if is_email:
         stripped = [v.casefold() for v in stripped]
     distinct = len(set(stripped))
-    # The first column, or one named plainly "ID", is nearly always the list's own ID.
-    is_first = profile.name == first_column or text.name_words(profile.name) == "id"
-    needed = (_EMAIL_KEY_RATE if is_email else _LINK_RATE if own_key
+    # The first column is nearly always the list's own ID. One named plainly "ID" always is.
+    is_first = profile.name == first_column
+    is_named_id = text.name_words(profile.name) == "id"
+    needed = (0 if is_named_id else _EMAIL_KEY_RATE if is_email else _LINK_RATE if own_key
               else _FIRST_RATE if is_first else _KEY_RATE)
     if distinct < needed * len(stripped):
         return own_key

@@ -45,11 +45,12 @@ const XLSXLite = (() => {
   const colIndex = ref => { let n = 0; for (const c of ref) { const k = c.charCodeAt(0); if (k < 65 || k > 90) break; n = n * 26 + k - 64; } return n - 1; };
   const texts = xml => [...xml.replace(/<rPh[\s\S]*?<\/rPh>/g, '').matchAll(/<(?:\w+:)?t(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?t>)/g)].map(m => unesc(m[1] || '')).join('');
 
+  const PALETTE = '000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF 800000 008000 000080 808000 800080 008080 C0C0C0 808080 9999FF 993366 FFFFCC CCFFFF 660066 FF8080 0066CC CCCCFF 000080 FF00FF FFFF00 00FFFF 800080 800000 008080 0000FF 00CCFF CCFFFF CCFFCC FFFF99 99CCFF FF99CC CC99FF FFCC99 3366FF 33CCCC 99CC00 FFCC00 FF9900 FF6600 666699 969696 003366 339966 003300 333300 993300 993366 333399 333333'.split(' ');
   /* The word for a cell's fill color, or '' for none and white. */
-  function fillName(xml, theme) {
+  function fillName(xml, theme, palette) {
     if (attr((/<(?:\w+:)?patternFill[^>]*>/.exec(xml) || [''])[0], 'patternType') !== 'solid') return '';
     const c = (/<(?:\w+:)?fgColor[^>]*>/.exec(xml) || [''])[0].replace(/\/?>$/, ' '), rgb = attr(c, 'rgb'), no = attr(c, 'theme');
-    if (attr(c, 'indexed') !== null) return 'colored';
+    const at = attr(c, 'indexed'); if (at !== null) return +at < Math.min(64, palette.length) ? SC.colorName(palette[+at]) : ''; // 64 and 65 are the system's own
     if (no !== null) return SC.colorName(theme[+no] || '') || (+(attr(c, 'tint') || 0) < 0 ? 'gray' : '');
     return attr(c, 'auto') !== null ? 'colored' : SC.colorName((rgb || '00000000').slice(-6));
   }
@@ -65,7 +66,8 @@ const XLSXLite = (() => {
     const shared = []; const ss = await get('xl/sharedStrings.xml'); if (ss) for (const m of ss.matchAll(/<(?:\w+:)?si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?si>)/g)) shared.push(texts(m[1] || ''));
     const st = await get('xl/styles.xml') || '', codes = {}; for (const m of st.matchAll(/<(?:\w+:)?numFmt\s[^>]*>/g)) codes[attr(m[0], 'numFmtId')] = attr(m[0], 'formatCode');
     const th = st ? await get('xl/theme/theme1.xml') || '' : '', theme = ['lt1', 'dk1', 'lt2', 'dk2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6'].map(k => (new RegExp(`<a:${k}>\\s*<a:(?:srgbClr val|sysClr [^>]*lastClr)="([0-9A-Fa-f]{6})"`).exec(th) || ['', ''])[1]);
-    const fills = ((/<(?:\w+:)?fills[\s>][\s\S]*?<\/(?:\w+:)?fills>/.exec(st) || [''])[0].match(/<(?:\w+:)?fill>[\s\S]*?<\/(?:\w+:)?fill>|<(?:\w+:)?fill\/>/g) || []).map(f => fillName(f, theme));
+    const own = ((/<(?:\w+:)?indexedColors>[\s\S]*?<\/(?:\w+:)?indexedColors>/.exec(st) || [''])[0].match(/<(?:\w+:)?rgbColor\s[^>]*>/g) || []).map(x => (attr(x, 'rgb') || '').slice(-6)), palette = own.length ? own : PALETTE;
+    const fills = ((/<(?:\w+:)?fills[\s>][\s\S]*?<\/(?:\w+:)?fills>/.exec(st) || [''])[0].match(/<(?:\w+:)?fill>[\s\S]*?<\/(?:\w+:)?fill>|<(?:\w+:)?fill\/>/g) || []).map(f => fillName(f, theme, palette));
     const xfs = ((/<(?:\w+:)?cellXfs[\s\S]*?<\/(?:\w+:)?cellXfs>/.exec(st) || [''])[0].match(/<(?:\w+:)?xf[\s/>][^>]*/g) || []).map(x => { const id = +(attr(x, 'numFmtId') || 0), code = codes[id]; return { date: isDateFormat(id, code), pad: code && /^0{2,}$/.test(code) ? code.length : 0, fill: fills[+(attr(x, 'fillId') || 0)] || '' }; });
     let path = target[pick.id].replace(/^\//, ''); if (!path.startsWith('xl/')) path = 'xl/' + path;
     const xml = await get(path); if (xml === null) throw fail();

@@ -11,10 +11,11 @@ from pathlib import Path
 import pytest
 import yaml
 from openpyxl import Workbook
-from openpyxl.styles import PatternFill
+from openpyxl.styles import Color, PatternFill
 
 from spreadsheet_cleaner.clean import change_log_frame, clean_table
 from spreadsheet_cleaner.clean.recipe import Recipe
+from spreadsheet_cleaner.core import types
 from spreadsheet_cleaner.core.io import load
 from spreadsheet_cleaner.core.similar import group_similar, is_short_form
 from spreadsheet_cleaner.mapping import prepare_table
@@ -58,7 +59,7 @@ def test_rows_that_are_not_records_come_out_and_are_logged(tmp_path: Path):
 
 def test_sparse_real_records_are_kept(tmp_path: Path):
     rows = [HEAD, *_deals(), ["D-2000"] + [""] * 6, ["", "", "Total Wine - Renewal", "", "900", "Sam Ortiz", ""],
-            ["D-2001", "C-1", "Subtotal", "", "", "", ""], ["D-2002", "", "Total", "", "900", "", ""]]
+            ["D-2001", "C-1", "Subtotal", "", "", "", ""], ["D-2002", "", "Grand total", "", "900", "", ""]]
     assert len(clean_table(load(_csv(tmp_path / "d.csv", rows))).frame) == 24
 
 
@@ -154,3 +155,53 @@ def test_a_link_to_another_list_is_checked_the_same_in_both(tmp_path: Path):
     run = subprocess.run(["node", str(HERE / "web_runner.mjs"), str(tmp_path / "r.json")],
                          capture_output=True, text=True, check=True, encoding="utf-8")
     assert json.loads(run.stdout)[0]["prepare"]["problems"] == made.rejected["problems"].tolist()
+
+
+def test_codes_that_start_like_a_currency_stay_as_they_are(tmp_path: Path):
+    codes = ["US-1001", "US 66", "CAD-200", "CAD200", "EUR-7", "INR.5"]
+    table = load(_csv(tmp_path / "c.csv", [["Deal", "Drawing"], *[[f"D-{i}", c] for i, c in enumerate(codes)]]))
+    assert clean_table(table).frame["Drawing"].tolist() == codes
+
+
+@pytest.mark.parametrize("value", ["--1k", "(5k", "5k)", "$-$5k", "k", "1.2.3k"])
+def test_a_malformed_short_amount_is_not_an_amount(value: str):
+    assert not types.is_thousands(value)
+
+
+@pytest.mark.parametrize("value,want", [("$ -5k", "-5000"), ("(1.5k)", "-1500"), ("-$2k", "-2000"), ("0.0005k", "0.5")])
+def test_signed_short_amounts(value: str, want: str):
+    assert types.is_thousands(value) and types.expand_thousands(value) == want
+
+
+def test_a_row_emptied_by_a_step_does_not_stop_the_run(tmp_path: Path):
+    table = load(_csv(tmp_path / "e.csv", [HEAD, *_deals(), ["#N/A"] * 7]))
+    steps = [{"type": "blank_excel_errors", "columns": "all"}, {"type": "remove_extra_rows", "columns": "all"}]
+    result = clean_table(table, Recipe.from_dict({"steps": steps}))
+    assert profile_table(result.as_table()).rows == 21
+
+
+def test_total_alone_needs_an_amount_that_adds_up(tmp_path: Path):
+    deals = _deals()
+    real = ["", "", "Total", "", "900", "", ""]
+    total = ["", "", "Total", "", str(sum(int(d[4]) for d in deals) + 900), "", ""]
+    table = load(_csv(tmp_path / "t.csv", [HEAD, *deals, real, total]))
+    assert _codes(table)["extra_rows"].count == 1 and _codes(table)["lone_values"].count == 1
+    assert "900" in clean_table(table).frame["Amount"].tolist()
+
+
+def test_repeats_in_a_column_named_id_are_always_reported(tmp_path: Path):
+    rows = [["Name", "ID"], *[[f"Person {i}", v] for i, v in enumerate("11112")]]
+    assert "duplicate_key" in _codes(load(_csv(tmp_path / "i.csv", rows)))
+
+
+def test_indexed_fills_use_the_palette(tmp_path: Path):
+    book = Workbook()
+    sheet = book.active
+    sheet.append(HEAD)
+    for i, deal in enumerate(_deals(), start=2):
+        sheet.append(deal)
+        index = {3: 9, 6: 10, 11: 64}.get(i)  # white, red, the system's own
+        if index:
+            sheet.cell(i, 1).fill = PatternFill("solid", fgColor=Color(indexed=index))
+    book.save(tmp_path / "x.xlsx")
+    assert load(tmp_path / "x.xlsx").row_colors == {6: "red"}

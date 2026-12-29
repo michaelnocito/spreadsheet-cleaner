@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 import pandas as pd
 
@@ -298,7 +298,9 @@ def blank_placeholders(frame, columns, params):
 
 
 @step("remove_extra_rows")
-def remove_extra_rows(frame, columns, params):
+def remove_extra_rows(
+    frame: pd.DataFrame, columns: list[str], params: dict[str, Any]
+) -> tuple[pd.DataFrame, list[ChangeRecord]]:
     """Take out rows that are not records: repeated headers, totals, headings, notes.
 
     ``lone: true`` also takes rows that hold one value and may be real records.
@@ -318,7 +320,9 @@ def remove_extra_rows(frame, columns, params):
 
 
 @step("add_row_colors")
-def add_row_colors(frame, columns, params):
+def add_row_colors(
+    frame: pd.DataFrame, columns: list[str], params: dict[str, Any]
+) -> tuple[pd.DataFrame, list[ChangeRecord]]:
     """Keep what a row's color says, in a column a load file can carry."""
     colors = params.get("row_colors") or {}
     values = [colors.get(int(i), "") for i in frame.index]

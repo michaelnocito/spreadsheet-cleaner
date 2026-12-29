@@ -61,9 +61,11 @@ _CURRENCY = str.maketrans("", "", "$\u20ac\u00a3\u00a5% \u00a0\u202f")
 
 
 _CODES = "USD|CAD|AUD|NZD|EUR|GBP|JPY|CHF|INR|MXN|SEK|NOK|DKK|SGD|HKD|ZAR|BRL|PLN"
-_CODE_RE = re.compile(rf"^(-?\(?)(?:{_CODES}|US)\s*(?=[-$\u20ac\u00a3\u00a5\d.(])|(?<=[\d.)])\s*(?:{_CODES})(?=\)?$)",
+# "USD 75" and "US$75" are amounts. "US-1001", "US 66" and "CAD200" are more likely codes.
+_CODE_RE = re.compile(rf"^(-?\(?)(?:(?:{_CODES})(?:\s+(?=[-$\u20ac\u00a3\u00a5\d.(])|(?=[$\u20ac\u00a3\u00a5]))|US(?=\$))|(?<=[\d.)])\s*(?:{_CODES})(?=\)?$)",
                       re.IGNORECASE)
-_THOUSANDS_RE = re.compile(r"\(?-?[$\u20ac\u00a3\u00a5]?\s*-?\d[\d,]*(?:\.\d+)?\s*[kK]\)?")
+_SHORT = r"[0-9][0-9,]*(?:\.[0-9]+)?[ \u00a0]*[kK]"
+_THOUSANDS_RE = re.compile(rf"(?:-?[$\u20ac\u00a3\u00a5]?|[$\u20ac\u00a3\u00a5] ?-) ?{_SHORT}|\([$\u20ac\u00a3\u00a5]? ?{_SHORT}\)")
 _SYMBOLS = {"$": "USD", "\u20ac": "EUR", "\u00a3": "GBP", "\u00a5": "JPY"}
 
 
