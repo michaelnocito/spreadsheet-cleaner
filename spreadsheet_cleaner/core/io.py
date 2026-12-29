@@ -204,16 +204,21 @@ def detect_header_row(rows: list[list[str]]) -> int:
     limit = 2 if width >= 5 else 1
     at = next((i for i, n in enumerate(filled) if n > limit), 0)
     above = [i for i in range(at) if filled[i]]
-    return above[-1] if above and _reads_as_data(head[at]) else at
+    return above[-1] if above and _reads_as_data(rows, at) else at
 
 
-def _reads_as_data(row: list[str]) -> bool:
-    """True when a row holds values, not names. Years and dates can be headings."""
-    cells = [str(v).strip() for v in row if not is_missing(v)]
-    dates = sum(1 for v in cells if types.is_date(v) and types.date_format_of(v) != "Month YYYY")
-    others = any(types.is_email(v) or (types.is_number(v) and not re.fullmatch(r"(?:19|20)\d\d", v))
-                 for v in cells)
-    return others or 0 < dates * 2 < len(cells)
+def _reads_as_data(rows: list[list[str]], at: int) -> bool:
+    """True when a row holds values, not names.
+
+    Years and dates can be headings, so a date counts only when the row below has
+    one in the same column.
+    """
+    cells = [str(v).strip() for v in rows[at] if not is_missing(v)]
+    if any(types.is_email(v) or (types.is_number(v) and not re.fullmatch(r"(?:19|20)[0-9]{2}", v))
+           for v in cells):
+        return True
+    below = next((r for r in rows[at + 1:] if any(not is_missing(v) for v in r)), [])
+    return any(types.is_date(str(a)) and types.is_date(str(b)) for a, b in zip(rows[at], below))
 
 
 def _column_names(header: list[str], width: int) -> list[str]:

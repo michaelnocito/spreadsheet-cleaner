@@ -106,7 +106,8 @@ def write_frame(
     suffix = out_path.suffix.lower()
     if suffix == ".csv":
         if for_excel:
-            frame = frame.map(lambda v: guard_formula(v) if isinstance(v, str) else v)
+            each = frame.map if hasattr(frame, "map") else frame.applymap  # pandas 2.0
+            frame = each(lambda v: guard_formula(v) if isinstance(v, str) else v)
         frame.to_csv(out_path, index=False, encoding="utf-8-sig" if for_excel else "utf-8")
     elif suffix in (".xlsx", ".xlsm"):
         with pd.ExcelWriter(out_path, engine="openpyxl") as writer:

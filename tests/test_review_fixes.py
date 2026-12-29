@@ -30,9 +30,11 @@ from tests.test_web_parity import HERE, _python, pytestmark as needs_node
     ([["ID", "", ""], ["1001", "Bob", "3/4/2024"], ["1002", "Al", "3/5/2024"]], 1, "1001"),
     ([["Client export"], ["Region", "2023", "2024"], ["East", "5", "6"]], 2, "East"),
     ([["Weekly hours"], ["Name", "1/1/2024", "1/8/2024"], ["Dana", "5", "6"]], 2, "Dana"),
+    ([["Report"], ["Name", "2024-01-01", "Amount"], ["Dana", "5", "6"]], 2, "Dana"),
+    ([["Name", "", ""], ["Dana", "3/4/2024", "x"], ["Al", "3/5/2024", "y"]], 1, "Dana"),
     ([["Client export"], ["Name", "City", "State"], ["Dana", "Camden", "NJ"]], 2, "Dana"),
 ])
-def test_header_detection_never_eats_a_data_row(tmp_path: Path, rows, header, first):
+def test_header_detection_never_eats_a_data_row(tmp_path: Path, rows: list[list[str]], header: int, first: str):
     loaded = load(write_rows(tmp_path / "t.csv", rows))
     assert loaded.header_row == header
     assert loaded.frame.iloc[0, 0] == first
@@ -105,16 +107,18 @@ def test_change_log_lists_joined_and_split_values():
     ("2024-01-01 12:34:56.000", "2024-01-01 12:34:56"),
     ("2024-01-01 00:00:00.000", "2024-01-01"),
 ])
-def test_dates_keep_every_part_of_the_time(raw, expected):
+def test_dates_keep_every_part_of_the_time(raw: str, expected: str):
     assert list(run_step({"d": [raw]}, "normalize_dates", ["d"]).frame["d"]) == [expected]
     assert types.is_date(raw)
 
 
 @pytest.mark.parametrize("value, safe", [
     ("=1+1", False), ("@SUM(A1)", False), ("+cmd|x", False), ("-2+cmd", False), ("\tx", False),
-    ("-75.00", True), ("+1 (856) 555-0105", True), ("-", True), ("Dana", True), ("", True),
+    ("+1+2", False), ("+1-856-555-0105", False), ("+1 -2", False), ("'=1", False), ("'-1", False),
+    ("-75.00", True), ("+1 (856) 555-0105", True), ("+18565550105", True), ("--", True),
+    ("'Smith'-Jones", True), ("O'Brien", True), ("-", True), ("Dana", True), ("", True),
 ])
-def test_review_files_never_run_client_text(value, safe):
+def test_review_files_never_run_client_text(value: str, safe: bool):
     assert (text.guard_formula(value) == value) is safe
     assert text.unguard_formula(text.guard_formula(value)) == value
 
@@ -132,6 +136,9 @@ def test_guard_is_only_in_files_people_open(tmp_path: Path):
 def test_cli_checks_options_before_the_file_and_suggests_prepare(tmp_path: Path):
     run = CliRunner().invoke(app, ["prepare", str(tmp_path / "gone.csv"), "--schema", str(tmp_path / "no.yml")])
     assert run.exit_code == 2 and "no.yml" in run.output and "gone.csv" not in run.output
+    run = CliRunner().invoke(app, ["prepare", str(CONTACTS), "--schema", str(SAMPLES / "contacts_target.yml"),
+                                   "--no-clean", "--recipe", str(tmp_path / "no.yml"), "--out", str(tmp_path)])
+    assert run.exit_code == 1 and "ready to load" in run.output
     run = CliRunner().invoke(app, ["init-schema", str(CONTACTS), "--template", str(SAMPLES / "crm_template.csv"),
                                    "--recipe", str(SAMPLES / "contacts_recipe.yml"), "--out", str(tmp_path / "o.yml")])
     assert run.exit_code == 0, run.output
@@ -144,6 +151,8 @@ def test_browser_agrees_on_every_fix(tmp_path: Path):
     for n, rows in enumerate([
         [["Name", "", ""], ["a@example.com", "Bob", "Carol"]],
         [["Client export"], ["Region", "2023", "2024"], ["East", "5", "6"]],
+        [["Report"], ["Name", "2024-01-01", "Amount"], ["Dana", "5", "6"]],
+        [["Name", "", ""], ["Dana", "3/4/2024", "x"], ["Al", "3/5/2024", "y"]],
         [["Weekly"], ["Name", "1/1/2024", "1/8/2024"], ["Dana", "5", "6"]],
         [["", ""], ["T"], [], ["1001", "x", "3/4/2024"], ["1002", "y", "3/5/2024"]],
     ]):
@@ -155,7 +164,7 @@ def test_browser_agrees_on_every_fix(tmp_path: Path):
     steps = [{"type": "map_values", "columns": ["code"], "map": {"a": "B"}, "unmapped": "blank", "ignore_case": True},
              {"type": "normalize_dates", "columns": ["stamp"]},
              {"type": "find_replace", "columns": ["who"], "find": r"\b(\w)(\w+)\b", "replace": r"\2\1", "regex": True}]
-    for pattern in (r"\w+", r"[\w\-]+", r"\d+", r"\W*\w+\W*\w*", r"(?P<x>\w)\D+"):
+    for pattern in (r"\w+", r"[\w\-]+", r"\d+", r"\W*\w+\W*\w*", r"(?P<x>\w)\D+", r"\S+\s+\S+", r"[^\s]+"):
         jobs.append({"file": path, "steps": steps, "schema": {"target": "T", "fields": [
             {"name": "id"}, {"name": "who", "pattern": pattern}, {"name": "n"}, {"name": "code"}]}})
     jobs.append({"file": path, "steps": [{"type": "blank_excel_errors", "columns": "all"}]})
@@ -184,7 +193,8 @@ def test_browser_agrees_on_every_fix(tmp_path: Path):
 
 @needs_node
 def test_browser_csv_guard_matches_python(tmp_path: Path):
-    cells = ["=1+1", "@x", "+cmd", "-2+cmd", "\tx", "-75.00", "+1 (856) 555-0105", "-", "Dana", "a,b", "'=x"]
+    cells = ["=1+1", "@x", "+cmd", "-2+cmd", "\tx", "-75.00", "+1 (856) 555-0105", "-", "Dana", "a,b", "'=x",
+             "+1+2", "+1-856-555-0105", "+1 -2", "'-1", "--", "'Smith'-Jones", "+18565550105", "-(5)", "-$5"]
     script = tmp_path / "g.mjs"
     web = HERE.parent / "web/src"
     script.write_text(

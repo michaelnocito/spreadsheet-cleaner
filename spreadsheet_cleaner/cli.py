@@ -338,7 +338,7 @@ def prepare(
         raise typer.Exit(code=2)
     try:
         target = load_schema(schema)
-        the_recipe = load_recipe(recipe) if recipe else None
+        the_recipe = load_recipe(recipe) if recipe and not no_clean else None
         table = _load(file, sheet=sheet)
         removed = 0
         if not no_clean:
