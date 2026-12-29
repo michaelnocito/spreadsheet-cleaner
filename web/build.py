@@ -2,6 +2,7 @@
 
     python web/build.py            # writes docs/app/index.html
     python web/build.py --claude OUT.html   # the copy for a Claude artifact
+    python web/build.py --standalone OUT.html  # a file to hand out, still blocked from the network
     python web/build.py --skill OUT.zip     # the Make It My Own skill for Claude
 
 Everything (engine, fonts, picture, sample) is placed inside the page, so it
@@ -44,7 +45,7 @@ def data_uri(path: Path, mime: str) -> str:
     return f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode()}"
 
 
-def build(for_claude: bool) -> str:
+def build(for_claude: bool, *, is_standalone: bool = False) -> str:
     read = lambda name: (SRC / name).read_text(encoding="utf-8")  # noqa: E731
     engine = "\n".join(read(n) for n in ("xlsx.js", "engine.js", "report.js", "core.js"))
     version = engine.split("const VERSION = '")[1].split("'")[0]
@@ -59,9 +60,9 @@ def build(for_claude: bool) -> str:
     parts = {
         "<!--HEADER-->": header,
         "<!--CSP-->": "" if for_claude else CSP,
-        "<!--META-->": "" if for_claude else META,
-        "<!--CRUMB-->": "" if for_claude else CRUMB,
-        "<!--FOOTER-->": CLAUDE_FOOTER if for_claude else FOOTER,
+        "<!--META-->": "" if for_claude or is_standalone else META,
+        "<!--CRUMB-->": "" if for_claude or is_standalone else CRUMB,
+        "<!--FOOTER-->": CLAUDE_FOOTER if for_claude or is_standalone else FOOTER,
         "/*CSS*/": css,
         "/*ENGINE*/": engine,
         "/*SAMPLE*/": json.dumps(sample).replace("<", "\\u003c"),
@@ -98,6 +99,9 @@ if __name__ == "__main__":
     if "--skill" in sys.argv:
         out = Path(sys.argv[sys.argv.index("--skill") + 1])
         write_skill_zip(out)
+    elif "--standalone" in sys.argv:
+        out = Path(sys.argv[sys.argv.index("--standalone") + 1])
+        out.write_text(build(False, is_standalone=True), encoding="utf-8")
     elif "--claude" in sys.argv:
         out = Path(sys.argv[sys.argv.index("--claude") + 1])
         out.write_text(build(True), encoding="utf-8")
