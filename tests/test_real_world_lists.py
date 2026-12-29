@@ -58,8 +58,8 @@ def test_rows_that_are_not_records_come_out_and_are_logged(tmp_path: Path):
 
 def test_sparse_real_records_are_kept(tmp_path: Path):
     rows = [HEAD, *_deals(), ["D-2000"] + [""] * 6, ["", "", "Total Wine - Renewal", "", "900", "Sam Ortiz", ""],
-            ["D-2001", "C-1", "Subtotal", "", "", "", ""]]
-    assert len(clean_table(load(_csv(tmp_path / "d.csv", rows))).frame) == 23
+            ["D-2001", "C-1", "Subtotal", "", "", "", ""], ["D-2002", "", "Total", "", "900", "", ""]]
+    assert len(clean_table(load(_csv(tmp_path / "d.csv", rows))).frame) == 24
 
 
 def test_one_value_rows_without_an_id_column_wait_for_a_person(tmp_path: Path):

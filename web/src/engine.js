@@ -328,6 +328,8 @@ const SC = (() => {
       if (usual < 3 || n >= usual) return;
       if (n >= 2) {
         const others = row.filter(v => v && !TOTAL_RE.test(v)), numeric = others.filter(isNumber);
+        // A value that fits an ID column means a real record that says "Total" somewhere.
+        if (row.some((v, j) => v && shapeAt(j) === shapeOf(v) && (j === 0 || shapeOf(v).includes('A')))) return;
         if (others.length < n && numeric.length && (n <= Math.max(2, Math.floor(usual / 2)) || numeric.length === others.length)) found.push({ i, kind: 'total', sure: true });
         return;
       }

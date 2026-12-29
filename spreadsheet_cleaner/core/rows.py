@@ -73,6 +73,11 @@ def extra_rows(columns: list[str], rows: list[list[str]]) -> list[ExtraRow]:
             labels = [v for v in row if v and _TOTAL_RE.fullmatch(v)]
             others = [v for v in row if v and v not in labels]
             numeric = [v for v in others if types.is_number(v)]
+            # A value that fits an ID column means a real record that says "Total" somewhere.
+            has_id = any(v and shape_of_column(j) == _shape(v) and (j == 0 or "A" in _shape(v))
+                         for j, v in enumerate(row))
+            if has_id:
+                continue
             if labels and numeric and (n <= max(2, usual // 2) or len(numeric) == len(others)):
                 found.append(ExtraRow(i, SUBTOTAL, True))
             continue
