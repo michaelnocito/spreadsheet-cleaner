@@ -1,0 +1,42 @@
+Spreadsheet Cleaner, browser version, v@VERSION@
+Built from web/src by web/build.py in github.com/michaelnocito/spreadsheet-cleaner. Edit there, then rebuild.
+Copyright (c) 2026 Michael Nocito. MIT License.
+
+App brief
+- Job: get a messy client spreadsheet ready to load into a new system.
+- Core action: open a file and see its problems. One tap, or drop the file.
+- Always in view: the data (beside the tools on a PC, one tap away on a phone).
+- Three places: Fix, Match, Download. Every fix can be undone.
+- In the way: accounts, uploads, tutorials. There are none.
+
+Site standards on: look, screens, accessibility, words. Off: lessons, sign-in, sync, references.
+Skipped: Analytics, because this page promises that nothing leaves the device.
+Skipped: saving work in the browser, because the files can hold private records. The setup file does that job.
+
+Changelog
+- 0.5.0 (2026-12-28): first browser version.
+
+Type: Figtree, SIL Open Font License 1.1 (web/src/fonts/LICENSE_figtree.txt).
+Art: Fluent Emoji by Microsoft.
+
+MIT License
+
+Copyright (c) Microsoft Corporation.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

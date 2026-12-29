@@ -30,11 +30,11 @@
   <script defer src="/assets/ga-guard_v01.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spreadsheet Cleaner - Offline Data Quality for Migrations</title>
+  <title>Spreadsheet Cleaner - Get Messy Data Ready to Load</title>
 <link rel="canonical" href="https://michaelnocito.github.io/spreadsheet-cleaner/">
-  <meta name="description" content="Profile a messy CSV or Excel file and export a defensible, per-dimension data-quality report. Open source, fully offline. No cloud, no upload." />
-  <meta property="og:title" content="Spreadsheet Cleaner - The offline workbench for pre-migration data quality" />
-  <meta property="og:description" content="Catch the problems that break an import, and prove it with a signable quality report. Runs on your machine. Nothing uploaded." />
+  <meta name="description" content="Get a messy CSV or Excel file ready for a data migration. Find what would break the load, fix it, match columns to the new system, and download a load-ready file. Runs in your browser, nothing uploaded." />
+  <meta property="og:title" content="Spreadsheet Cleaner - Get messy data ready to load" />
+  <meta property="og:description" content="Find what would break the import, fix it, match columns to the new system, and download a load-ready file. Nothing is uploaded." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://michaelnocito.github.io/spreadsheet-cleaner/" />
 
@@ -490,6 +490,20 @@ html .rv.in{opacity:1;transform:none}
 /* reduced motion v01 (2026-12-21): no card tilt and no 3D art hover motion when the visitor asks for less motion, even if the setting changes after the page loads. */
 @media (prefers-reduced-motion:reduce){html [data-tilt],html [data-sm-tilt],html a.tool[style*="perspective"],html .art3d{transform:none!important}}
 /* soft-modern:end */
+/* site look v03 (2026-12-28): bold headings, flat buttons and cards, readable links on the deep panel. Overrides the older skin above. */
+html h1,html .brand-text strong{font-weight:800!important;letter-spacing:-.035em!important}
+html h2,html h3,html .footer-logo{font-weight:700!important;letter-spacing:-.02em!important}
+html main p,html .step-text span,html .project-link-text span{font-weight:400}
+html main strong,html .btn-primary,html .nav-cta{font-weight:700}
+html .btn-primary,html .nav-cta{background:linear-gradient(135deg,color-mix(in srgb,var(--tdeep) 78%,var(--fb)),var(--tdeep))!important;color:var(--card)!important;box-shadow:none!important;text-shadow:none!important;border:0!important}
+html .btn-primary::before,html .btn-primary::after,html .nav-cta::before,html .nav-cta::after{display:none!important}
+html .who-card,html .project-link,html .topbar,html .welcome-card{box-shadow:none!important}
+html .who-card,html .project-link,html .topbar{border:1px solid var(--line)!important}
+html .hero-proof a{color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:700}
+html .dock .go{background:var(--tdeep)!important;color:var(--card)!important;text-shadow:none!important;box-shadow:none!important}html .dock .go::before,html .dock .go::after{display:none!important}
+.heroshot{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line);margin-top:20px}
+@media (min-width:1024px){html .welcome-card .btn-primary{background:var(--card)!important;color:var(--tdeep)!important}
+html .welcome-card{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:44px;align-content:center}html .welcome-card>*{grid-column:1;justify-self:start}html .welcome-card>.heroshot{grid-column:2;grid-row:1/span 6;margin:0;align-self:center}}
 </style>
 </head>
 <body>
@@ -497,21 +511,22 @@ html .rv.in{opacity:1;transform:none}
 
 <header class="topbar"><div data-site-crumb></div>
   <div class="brand">
-    <span class="logo">▦</span>
+    <span class="logo"><img src="assets/art/card_index_dividers_3d_v01.webp" alt="" width="24" height="24"></span>
     <span class="brand-text">
       <strong>Spreadsheet Cleaner</strong>
-      <span class="sub">Offline pre-migration data quality</span>
+      <span class="sub">Get messy data ready to load</span>
     </span>
   </div>
   <button class="xbtn" id="pal" type="button" aria-label="Colors" aria-expanded="false" aria-controls="palette"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-1 .8-1.7 1.9-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg></button>
   <div class="orient">
     <span class="phase-chip">Open Source</span>
     <ul class="nav-links">
+      <li><a href="#does">What It Does</a></li>
       <li><a href="#checks">What It Checks</a></li>
       <li><a href="#who">Who It's For</a></li>
       <li><a href="#start">Get Started</a></li>
     </ul>
-    <a href="https://github.com/michaelnocito/spreadsheet-cleaner" class="nav-cta">View on GitHub →</a>
+    <a href="app/" class="nav-cta">Open the app →</a>
   </div>
 <div class="palette" id="palette" role="group" aria-label="Colors and light mode" hidden></div>
 
@@ -522,46 +537,61 @@ html .rv.in{opacity:1;transform:none}
 <!-- HERO -->
 <section class="hero">
   <div class="welcome-card">
-    <div class="hero-eyebrow">Open Source · Runs Fully Offline</div>
-    <h1>Profile the mess.<br/><span>Prove it's clean.</span></h1>
+    <div class="hero-eyebrow">Open Source · Nothing Is Uploaded</div>
+    <h1>Messy file in.<br/><span>Load-ready file out.</span></h1>
     <p class="hero-sub">
-      Point Spreadsheet Cleaner at a messy CSV or Excel file. Get a per-dimension
-      data-quality report you can hand to your client before the migration runs.
-      Everything happens on your machine. Nothing is uploaded.
-    </p>
-    <p class="hero-proof">
-      <strong>Fully offline</strong> &nbsp;·&nbsp; No cloud, no account &nbsp;·&nbsp; <strong>A report you can sign off</strong>
+      Open the client's CSV or Excel file and see what would break the import.
+      Fix it, match the columns to the new system, and download a file that is
+      ready to load, plus a list of the rows that still need work.
     </p>
     <div class="btn-group">
-      <a href="https://github.com/michaelnocito/spreadsheet-cleaner" class="btn-primary">View on GitHub →</a>
+      <a href="app/" class="btn-primary">Open the app →</a>
     </div>
-    <p class="hero-proof" style="margin-top:18px">Command-line tool &nbsp;·&nbsp; <strong>Python 3.10+</strong></p>
+    <p class="hero-proof" style="margin-top:18px">Works in your browser, with a sample to try &nbsp;·&nbsp; <a href="#start">Python version</a> for scripts and repeat jobs</p>
+    <img class="heroshot" src="assets/app-screen_v01.webp" width="1100" height="618" alt="The app with a client file open: problems to decide on the left, the data on the right with changed cells marked.">
   </div>
 </section>
 
-<!-- TERMINAL DEMO -->
-<div class="terminal-wrap">
-  <div class="terminal-demo">
-    <div class="terminal-titlebar">
-      <div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>
-      <div class="terminal-title">spreadsheet-cleaner profile clients.xlsx</div>
-    </div>
-    <div class="terminal-body">
-      <div class="t-amber">  clients.xlsx  -  grade B (86/100)</div>
-      <div class="t-white">  11 rows x 8 columns</div>
-      <div class="t-white">  <span class="t-red">5 error(s)</span>, <span class="t-amber">9 warning(s)</span></div>
-      <br/>
-      <div class="t-white">    Completeness  <span class="t-green">#################</span><span class="t-dim">---</span>    83</div>
-      <div class="t-white">    Validity      <span class="t-green">###################</span><span class="t-dim">-</span>    93</div>
-      <div class="t-white">    Conformity    <span class="t-green">##################</span><span class="t-dim">--</span>    89</div>
-      <div class="t-white">    Consistency   <span class="t-amber">############</span><span class="t-dim">--------</span>    61</div>
-      <div class="t-white">    Uniqueness    <span class="t-green">###################</span><span class="t-dim">-</span>    97</div>
-      <div class="t-white">    Structure     <span class="t-green">##################</span><span class="t-dim">--</span>    90</div>
-      <br/>
-      <div class="t-dim">  wrote clients_quality_report.html</div>
+<!-- WHAT IT DOES -->
+<section id="does">
+  <div class="section-inner">
+    <div class="section-label">What It Does</div>
+    <h2>The jobs between the client's file and the load.</h2>
+    <p class="section-sub">Nothing changes until you say so, every step can be undone, and your original file is never touched.</p>
+    <div class="who-grid">
+      <div class="who-card">
+        <div class="who-icon"><img class="art3d" src="assets/art/puzzle_piece_3d_v01.webp" alt="" width="40" height="40" loading="lazy" decoding="async"></div>
+        <h3>Match columns</h3>
+        <p>Open the new system's import template and your columns are matched to its fields. Set what is required, unique, or allowed.</p>
+      </div>
+      <div class="who-card">
+        <div class="who-icon"><img class="art3d" src="assets/art/delivery_truck_3d_v01.webp" alt="" width="40" height="40" loading="lazy" decoding="async"></div>
+        <h3>Split ready from not ready</h3>
+        <p>One file loads as is. The other lists each row to fix, with its row number and the reason, to send back.</p>
+      </div>
+      <div class="who-card">
+        <div class="who-icon"><img class="art3d" src="assets/art/repeat_button_3d_v01.webp" alt="" width="40" height="40" loading="lazy" decoding="async"></div>
+        <h3>Match values</h3>
+        <p>Turn old codes and spellings into the new ones. Values that look alike are grouped for you to check.</p>
+      </div>
+      <div class="who-card">
+        <div class="who-icon"><img class="art3d" src="assets/art/input_latin_letters_3d_v01.webp" alt="" width="40" height="40" loading="lazy" decoding="async"></div>
+        <h3>Split and tidy fields</h3>
+        <p>Full names, "City, ST ZIP" lines, phone numbers, states, dates, and ZIP codes that lost their zero.</p>
+      </div>
+      <div class="who-card">
+        <div class="who-icon"><img class="art3d" src="assets/art/key_3d_v01.webp" alt="" width="40" height="40" loading="lazy" decoding="async"></div>
+        <h3>Merge repeated records</h3>
+        <p>Rows that share an email or ID become one. The fullest row stays, and its blanks are filled from the others.</p>
+      </div>
+      <div class="who-card">
+        <div class="who-icon"><img class="art3d" src="assets/art/card_index_dividers_3d_v01.webp" alt="" width="40" height="40" loading="lazy" decoding="async"></div>
+        <h3>Keep the proof</h3>
+        <p>Every changed cell, before and after, a row count that adds up, and a report to sign. Save the setup for the next delivery.</p>
+      </div>
     </div>
   </div>
-</div>
+</section>
 
 <!-- WHAT IT CHECKS -->
 <section class="layers-bg" id="checks">
@@ -583,7 +613,7 @@ html .rv.in{opacity:1;transform:none}
       <div class="who-card">
         <div class="who-icon"><img class="art3d" src="assets/art/calendar_3d_v01.webp" alt="" width="40" height="40" loading="lazy" decoding="async"></div>
         <h3>Conformity</h3>
-        <p>Format drift: several date formats in one column, and stray or doubled whitespace.</p>
+        <p>Format drift: several date or phone formats in one column, lost leading zeros, and stray spaces.</p>
       </div>
       <div class="who-card">
         <div class="who-icon"><img class="art3d" src="assets/art/repeat_button_3d_v01.webp" alt="" width="40" height="40" loading="lazy" decoding="async"></div>
@@ -601,7 +631,7 @@ html .rv.in{opacity:1;transform:none}
         <p>Blank rows, completely empty columns, and unlabeled headers that break a load.</p>
       </div>
     </div>
-    <p class="section-sub" style="margin-top:28px">It also infers each column's type, reports fill rate and distinct counts, flags primary-key candidates, and exports the whole audit as a self-contained HTML file, plus Markdown and JSON for your pipeline. When you're ready to fix it, <code>spreadsheet-cleaner clean</code> applies a deterministic recipe, logs every change, and writes a cleaned copy. Then <code>validate</code> runs the file against your target system's schema for a hard PASS/FAIL, and <code>reconcile</code> proves counts, keys, and control totals match before sign-off. Your source file is never touched.</p>
+    <p class="section-sub" style="margin-top:28px">It also finds the quiet ones: dates that could be read two ways, long numbers Excel rounded, hidden characters, broken accents, and title lines above the column names.</p>
   </div>
 </section>
 
@@ -636,9 +666,9 @@ html .rv.in{opacity:1;transform:none}
   <div class="section-inner">
     <div class="install-grid">
       <div>
-        <div class="section-label">Get Started</div>
-        <h2>Profile a file in two commands.</h2>
-        <p class="section-sub">Python 3.10+. Install from source.</p>
+        <div class="section-label">Python Version</div>
+        <h2>For scripts and repeat jobs.</h2>
+        <p class="section-sub">The same engine on the command line, for Python 3.10 or newer. Setups saved in the browser app work here too.</p>
         <div class="install-steps">
           <div class="install-step">
             <div class="step-num">1</div>
@@ -650,26 +680,19 @@ html .rv.in{opacity:1;transform:none}
           <div class="install-step">
             <div class="step-num">2</div>
             <div class="step-text">
-              <strong>Point it at a file</strong>
-              <span>spreadsheet-cleaner profile yourfile.xlsx --open</span>
+              <strong>Match your columns</strong>
+              <span>init-schema reads the new system's template and drafts the matches.</span>
             </div>
           </div>
           <div class="install-step">
             <div class="step-num">3</div>
             <div class="step-text">
-              <strong>Read the scorecard, open the report</strong>
-              <span>A grade in the terminal; a self-contained HTML report on disk.</span>
-            </div>
-          </div>
-          <div class="install-step">
-            <div class="step-num">4</div>
-            <div class="step-text">
-              <strong>Hand it over</strong>
-              <span>Send the report as the sign-off artifact. Nothing was uploaded.</span>
+              <strong>Prepare the load</strong>
+              <span>prepare writes the load-ready file and the rows to fix.</span>
             </div>
           </div>
           <div style="margin-top: 8px;">
-            <a href="https://github.com/michaelnocito/spreadsheet-cleaner" class="btn-primary" style="display:inline-flex;">Get It on GitHub →</a>
+            <a href="https://github.com/michaelnocito/spreadsheet-cleaner" class="btn-primary" style="display:inline-flex;">Get it on GitHub →</a>
           </div>
         </div>
       </div>
@@ -680,12 +703,19 @@ html .rv.in{opacity:1;transform:none}
           <div><span class="c-dollar">$ </span><span class="c-text">git clone https://github.com/michaelnocito/spreadsheet-cleaner</span></div>
           <div><span class="c-dollar">$ </span><span class="c-text">cd spreadsheet-cleaner &amp;&amp; pip install -e .</span></div>
           <br/>
-          <div><span class="c-comment"># make a messy sample, then profile it</span></div>
-          <div><span class="c-dollar">$ </span><span class="c-text">python sample_data/create_sample.py</span></div>
-          <div><span class="c-dollar">$ </span><span class="c-text">spreadsheet-cleaner profile \</span></div>
-          <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="c-text">sample_data/messy_employees.xlsx --open</span></div>
+          <div><span class="c-comment"># match a made-up client file to a CRM template</span></div>
+          <div><span class="c-dollar">$ </span><span class="c-text">cd sample_data</span></div>
+          <div><span class="c-dollar">$ </span><span class="c-text">spreadsheet-cleaner init-schema client_contacts.csv \</span></div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="c-text">--template crm_template.csv</span></div>
           <br/>
-          <div style="color: #57d977;">✔  Quality report written. Open it, sign it, ship it.</div>
+          <div><span class="c-comment"># split it into ready and not ready</span></div>
+          <div><span class="c-dollar">$ </span><span class="c-text">spreadsheet-cleaner prepare client_contacts.csv \</span></div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="c-text">--schema contacts_target.yml \</span></div>
+          <div>&nbsp;&nbsp;&nbsp;&nbsp;<span class="c-text">--recipe contacts_recipe.yml</span></div>
+          <br/>
+          <div style="color: #57d977;">14 rows ready to load, 3 to fix</div>
+          <div style="color: #57d977;">row check: 19 in = 14 ready + 3 to fix</div>
+          <div style="color: #57d977;">&nbsp;&nbsp;+ 2 duplicates removed</div>
         </div>
       </div>
     </div>
@@ -741,11 +771,11 @@ html .rv.in{opacity:1;transform:none}
   <div class="footer-copy">Open source · MIT License</div>
 <div data-site-nav></div>
 </footer>
-<div class="dock"><a class="go" href="https://github.com/michaelnocito/spreadsheet-cleaner"><span>View on GitHub</span></a></div>
+<div class="dock"><a class="go" href="app/"><span>Open the app</span></a></div>
 
 <script>/* apk-gtag-download-v01: app_download_click on download and repo links */
 (function(){
-  var APP='spreadsheet-cleaner', RULES=[[/^https:\/\/github\.com\/michaelnocito\/spreadsheet\-cleaner\/?(#.*)?$/,'repo']];
+  var APP='spreadsheet-cleaner', RULES=[[/\/spreadsheet-cleaner\/app\/?$/,'app'],[/^https:\/\/github\.com\/michaelnocito\/spreadsheet\-cleaner\/?(#.*)?$/,'repo']];
   function send(e){
     var a=e.target&&e.target.closest&&e.target.closest('a[href]');
     if(!a||!window.gtag)return;
@@ -766,7 +796,7 @@ html .rv.in{opacity:1;transform:none}
   document.addEventListener('auxclick',send,true);
 })();
 </script>
-<script>window.SITE_NAV = {crumb:['Michael Nocito','https://michaelnocito.github.io/','Spreadsheet Cleaner'],legal:'Free to use. © 2026 Michael Nocito'};</script>
+<script>window.SITE_NAV = {crumb:['Michael Nocito','https://michaelnocito.github.io/','Spreadsheet Cleaner'],legal:'© 2026 Michael Nocito · v0.5.0 · Art: Fluent Emoji by Microsoft (MIT)'};</script>
 <script>
 /* site-standards plain v01 (2026-12-01): breadcrumb + site nav with Privacy choices for non-Candy pages.
    Page sets window.SITE_NAV = {crumb:[label, href, current], links:[[label, href], ...], privacy:url, legal:'line'} first.
@@ -792,7 +822,7 @@ html .rv.in{opacity:1;transform:none}
       '<button type="button" class="sn-switch" role="switch" data-sn="ga" aria-checked="' + !gaOff() + '"><span>Count my visits</span><span class="sn-knob" aria-hidden="true"></span></button>' +
       '<p>This choice applies on this device to every page of the site, starting with the next page you open. See the <a href="' + esc(PRIV) + '">privacy policy</a>.</p>' +
       '<p class="sn-live" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></p></div>' +
-      '<p class="sn-legal">' + esc(cfg.legal || 'Free to use. © 2026 Michael Nocito') + '</p></div>';
+      '<p class="sn-legal">' + esc(cfg.legal || '© 2026 Michael Nocito') + '</p></div>';
   }
   window.snCrumb = crumb; window.snNav = nav;
   document.addEventListener('click', function (e) {

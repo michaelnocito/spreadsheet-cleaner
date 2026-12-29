@@ -270,3 +270,21 @@ def test_cli_prepare_init_schema_and_values(tmp_path: Path):
     walk = tmp_path / "v.csv"
     assert run(app, ["values", str(CONTACTS), "-c", "Company", "-o", str(walk)]).exit_code == 0
     assert "Vale & Harbor LLC,Harbor & Vale LLC,1" in walk.read_text(encoding="utf-8-sig")
+
+
+# ---- desktop bridge ----------------------------------------------------------
+
+def test_bridge_writes_load_ready_files(tmp_path: Path):
+    pytest.importorskip("webview")
+    from spreadsheet_cleaner.ui.app import API
+
+    api = API()
+    drafted = api.draft_schema({"file": str(CONTACTS), "out": str(tmp_path),
+                                "template": str(SAMPLES / "crm_template.csv")})
+    assert drafted["success"] and load_schema(drafted["path"]).field_by_name("Email").source == "E-mail"
+    res = api.run({"file": str(CONTACTS), "out": str(tmp_path), "clean": True, "validate": True,
+                   "schema": drafted["path"]})
+    assert res["success"], res.get("error")
+    labels = [f["label"] for f in res["files"]]
+    assert "Load-ready file" in labels and "Change log, cell by cell" in labels
+    assert res["summary"]["validate"]["ready"] + res["summary"]["validate"]["to_fix"] == 18

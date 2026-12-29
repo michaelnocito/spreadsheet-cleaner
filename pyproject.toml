@@ -51,3 +51,6 @@ Repository = "https://github.com/michaelnocito/spreadsheet-cleaner"
 
 [tool.setuptools.packages.find]
 include = ["spreadsheet_cleaner*"]
+
+[tool.setuptools.package-data]
+spreadsheet_cleaner = ["ui/*.html"]

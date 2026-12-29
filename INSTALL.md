@@ -1,7 +1,8 @@
 # Building the desktop app
 
-For maintainers. Users should download the installer from the
-[Releases page](https://github.com/michaelnocito/spreadsheet-cleaner/releases/latest).
+For maintainers. No installer has been published yet, so everyone else should use
+the [browser app](https://michaelnocito.github.io/spreadsheet-cleaner/app/) or
+install from source as the README shows.
 
 ## Prerequisites
 

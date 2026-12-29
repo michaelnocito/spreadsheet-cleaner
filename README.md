@@ -1,14 +1,28 @@
-# 🧼 Spreadsheet Cleaner
+# Spreadsheet Cleaner
 
-### The offline workbench for pre-migration data quality.
+### Messy file in. Load-ready file out.
 
-Profile a messy CSV or Excel file, catch the problems that break an import, and
-export a defensible, per-dimension **data-quality report** your client can sign
-off. It runs on your machine. No cloud, no upload, no account, no row caps.
+Open a client's CSV or Excel file and see what would break the import. Fix it,
+match its columns to the new system, and get a file that is ready to load, a
+list of the rows that still need work, and a record of every change.
 
-A free, open-source tool by [Michael Nocito](https://www.linkedin.com/in/michaelnocito).
+**[Open the app](https://michaelnocito.github.io/spreadsheet-cleaner/app/)** &nbsp;·&nbsp; [Website](https://michaelnocito.github.io/spreadsheet-cleaner/) &nbsp;·&nbsp; [Roadmap](ROADMAP.md) &nbsp;·&nbsp; [Changes](CHANGELOG.md)
 
-**[🌐 Website](https://michaelnocito.github.io/spreadsheet-cleaner/)** &nbsp;·&nbsp; [GitHub](https://github.com/michaelnocito/spreadsheet-cleaner) &nbsp;·&nbsp; [Roadmap](ROADMAP.md)
+An open-source tool by [Michael Nocito](https://www.linkedin.com/in/michaelnocito).
+
+---
+
+## Two ways to use it
+
+| | Browser app | Python app |
+|---|---|---|
+| **For** | One file, right now | Scripts, repeat jobs, CI |
+| **Start** | [Open the page](https://michaelnocito.github.io/spreadsheet-cleaner/app/), or save it and open it offline | `pip install -e .` from a clone |
+| **Your data** | Stays in the page. The page blocks its own network access | Stays on your machine |
+| **Setup file** | Saves one as JSON | Reads that same file as `--recipe` and `--schema` |
+
+Both run the same checks and steps. A test runs them side by side on the same
+files and fails if a single cell differs.
 
 ---
 
@@ -20,36 +34,16 @@ this well are cloud services (you cannot upload a client's real records), or
 enterprise suites, or pipeline frameworks that take weeks to set up for a file
 you only touch once.
 
-Spreadsheet Cleaner is the missing piece: **a fast, offline, single-file audit
-that produces a report you can hand over.** Nothing you profile ever leaves your
-machine.
+Spreadsheet Cleaner is the missing piece: **a fast, offline workbench for one
+file at a time, with a report you can hand over.** Nothing you open ever leaves
+your machine.
 
 Every check maps to a recognized data-quality dimension (DAMA-UK 2013 /
 DMBOK2), so the report reads as a standard scorecard, not ad-hoc warnings.
 
 ---
 
-## Desktop app
-
-Prefer a window to a terminal? Download the Windows installer from the
-[Releases page](https://github.com/michaelnocito/spreadsheet-cleaner/releases/latest),
-or run it from a clone:
-
-```bash
-pip install -e ".[gui]"
-python -m spreadsheet_cleaner
-```
-
-Three steps: choose a file (and sheet), tick what to run, get your reports. It
-drafts a starter target schema for you if you do not have one, and it is the
-same engine the CLI uses. Fully offline; the only network request is the
-Check for Updates button, which runs only when you click it.
-
----
-
-## Install
-
-Install from source (a PyPI package is coming):
+## Install the Python app
 
 ```bash
 git clone https://github.com/michaelnocito/spreadsheet-cleaner.git
@@ -58,7 +52,40 @@ pip install -e .
 ```
 
 This puts the `spreadsheet-cleaner` command on your path. You can also run it
-without installing, straight from the repo, with `python -m spreadsheet_cleaner`.
+from the repo with `python -m spreadsheet_cleaner`.
+
+Prefer a window? `pip install -e ".[gui]"` and then `python -m spreadsheet_cleaner`
+opens a three-step desktop version. There is no packaged installer yet;
+[INSTALL.md](INSTALL.md) shows how to build one.
+
+---
+
+## From client file to load file
+
+The repo ships a made-up client export and a CRM import template to try it on:
+
+```bash
+cd sample_data
+spreadsheet-cleaner init-schema client_contacts.csv --template crm_template.csv
+spreadsheet-cleaner prepare client_contacts.csv --schema contacts_target.yml --recipe contacts_recipe.yml
+```
+
+```
+  client_contacts.csv -> 'CRM Contacts'
+  14 row(s) ready to load, 3 to fix
+  row check: 19 in = 14 ready + 3 to fix + 2 duplicates removed
+         1  Email is not a valid email
+         1  Email is required but blank
+         1  Status is not an allowed value
+```
+
+- `init-schema --template` reads the new system's import template and matches
+  your columns to its fields, with the reason beside each match for you to check.
+- `prepare` writes `*_load_ready.csv` with the target's names in the target's
+  order, and `*_rows_to_fix.csv` with each row's number in the original file and
+  what is wrong with it. No row is ever dropped without being listed.
+- `values --column Status` lists a column's values as a `from, to` file. Send it
+  to whoever knows the codes, then use it as `map_file` in the schema.
 
 ---
 
@@ -131,13 +158,36 @@ spreadsheet-cleaner clean messy_employees.xlsx --save-recipe recipe.yml --open
   19 cell change(s); 0 row(s), 1 column(s) removed
 ```
 
-Your source file is never touched. You get a `*_cleaned` copy, a **cleaning
-report** with before/after grades and a full change log, and the recipe as a
+Your source file is never touched. You get a `*_cleaned` copy, a `*_change_log.csv`
+listing every cell before and after with its original row number, a **cleaning
+report** with before/after grades, and the recipe as a
 small YAML/JSON file you can commit and re-run on the next delivery:
 
 ```bash
 spreadsheet-cleaner clean next_delivery.xlsx --recipe recipe.yml
 ```
+
+### Steps you can put in a recipe
+
+| Step | What it does |
+|---|---|
+| `split_column` | Full names, "City, ST ZIP" lines, or any delimiter |
+| `merge_columns` | Several columns into one |
+| `map_values` | Old values to new ones, inline or from a `from, to` file |
+| `dedupe_rows` | Exact copies, or rows that share `keys`; keep the first, last, or fullest, and fill its blanks from the rest |
+| `normalize_dates` | One format; `day_first` settles 03/04/2024, `ambiguous: keep` leaves it alone |
+| `normalize_phone` | `+18565550101`, `(856) 555-0101`, or digits; extensions kept |
+| `normalize_state` | US states as codes or names |
+| `normalize_case` | Title, upper, lower, or the most common spelling |
+| `normalize_numbers` | Currency signs and thousands separators out; `12,50` becomes `12.50` |
+| `pad_zeros` | ZIP codes and IDs that lost their leading zeros |
+| `find_replace` | Text or a pattern, in one column or all |
+| `fill_down`, `fill_missing` | Blanks from the row above, or with one value |
+| `blank_placeholders` | N/A, null, and dashes to real blanks |
+| `trim_whitespace`, `remove_hidden_characters`, `fix_encoding` | Spaces, zero-width characters, and text like `JosÃ©` |
+| `drop_columns`, `drop_empty_columns` | Columns the target does not need |
+
+A step that is not sure leaves the value alone and counts it.
 
 Use `--dry-run` to preview the changes without writing anything. From Python:
 
@@ -206,9 +256,9 @@ spreadsheet-cleaner reconcile clients.xlsx clients_cleaned.xlsx --key client_id 
 | Dimension | What it looks for |
 |---|---|
 | **Completeness** | Missing required values, and placeholder text (`N/A`, `-`) that really means blank. |
-| **Validity** | Values that do not match the column's intended type (a word in a number column, a bad date). |
-| **Conformity** | Format drift: several date formats in one column, stray or doubled whitespace. |
-| **Consistency** | The same value spelled and cased more than one way (`Active` / `active` / `ACTIVE`). |
+| **Validity** | Values that do not match the column's intended type, long numbers Excel rounded, and broken accents. |
+| **Conformity** | Format drift: several date or phone formats in one column, dates that read two ways, lost leading zeros, stray spaces, hidden characters. |
+| **Consistency** | The same value cased or spelled more than one way (`Active` / `ACTIVE`, `Vale & Harbor LLC` / `Harbor & Vale LLC`). |
 | **Uniqueness** | Duplicate rows, and duplicate values in a column that looks like a primary key. |
 | **Structure** | Blank rows, empty columns, and unlabeled headers. |
 
@@ -216,8 +266,7 @@ For every column it also infers the type (integer, decimal, date, email, phone,
 boolean, categorical, or text), reports fill rate and distinct counts, and flags
 which columns are unique-key candidates.
 
-The report is a single, self-contained HTML file (styled in the Zinc & Sky
-palette, works offline, nothing to download), plus Markdown and JSON for
+The report is a single, self-contained HTML file, plus Markdown and JSON for
 pipelines.
 
 ---
@@ -231,8 +280,7 @@ pipelines.
 
 Spreadsheet Cleaner is **not** a cloud data-prep service, an enterprise
 record-matching suite, or a pipeline framework. It is a lightweight, offline
-workbench. Cleaning, target-schema validation, and a desktop app are on the
-[roadmap](ROADMAP.md).
+workbench.
 
 ---
 
@@ -251,13 +299,12 @@ the full round-trip, including which injected problem maps to which dimension.
 
 ## More from Michael Nocito
 
-**[🗂️ RecordForge](https://michaelnocito.github.io/recordforge/)** - generate
+**[RecordForge](https://michaelnocito.github.io/recordforge/)** - generate
 realistic, clearly-synthetic test data and documents, offline. The mirror image
 of this tool.
 
-**[📊 Analyst Prep Kit](https://michaelnocito.github.io/analyst-prep-kit/)** - a
-free browser suite for breaking into data analytics: SQL, Excel, Python, Tableau,
-and Statistics.
+**[Skill by Skill](https://michaelnocito.github.io/analyst-prep-kit/)** - Excel and
+SQL for everyday business work, one skill at a time.
 
 **[LinkedIn](https://www.linkedin.com/in/michaelnocito)** - implementation analyst · 8 years enterprise implementation
 
@@ -268,11 +315,9 @@ and Statistics.
 Found a bug or have an idea? Open an issue or a pull request. See
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-If this saved you time, a [⭐ star](https://github.com/michaelnocito/spreadsheet-cleaner)
+If this saved you time, a [star](https://github.com/michaelnocito/spreadsheet-cleaner)
 helps others find it.
-
-Always free. Help keep the lights on: [tip the author on Gumroad](https://michaelnocito.gumroad.com/) if it helped.
 
 ---
 
-Built with 🐍 Python · MIT licensed · Maintained by [Michael Nocito](https://github.com/michaelnocito)
+Built with Python · MIT licensed · Maintained by [Michael Nocito](https://github.com/michaelnocito)
