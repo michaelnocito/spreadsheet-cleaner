@@ -65,12 +65,12 @@ ${format.trim()}
   }
 
   // ---- checking it ---------------------------------------------------------------
-  /* A pattern must finish quickly on any cell, so no repeats of a group and few open-ended repeats. */
+  /* A pattern must finish quickly on any cell: no repeated group, and few parts that can be longer or shorter. */
   function patternProblem(p) {
     if (p.length > 120) return 'too long';
     if (/\\[1-9kpP]|\(\?/.test(p)) return 'too complex';
     const bare = p.replace(/\\./g, 'x').replace(/\[[^\]]*\]/g, 'x');
-    if (/\)\s*[*+{]/.test(bare) || (bare.match(/[*+]|\{\d*,\}/g) || []).length > 2 || (bare.match(/\{(\d+)/g) || []).some(m => +m.slice(1) > 200)) return 'too complex';
+    if (/\)\s*[*+{]/.test(bare) || (bare.match(/[*+]|\{\d*,\d*\}/g) || []).length > 2 || (bare.match(/\?/g) || []).length > 3 || (bare.match(/\d+(?=[,\d]*\})/g) || []).some(n => +n > 200)) return 'too complex';
     try { SC.pyRegex(`^(?:${p})$`); } catch (e) { return 'not valid'; }
     return '';
   }
@@ -144,7 +144,8 @@ ${format.trim()}
       if (has('map') && cols) {
         if (!isObj(f.map)) no('the value matches', 'they are not written as pairs');
         else {
-          const pairs = Object.entries(f.map).slice(0, 200).filter(([a]) => a !== '__proto__' && a.length <= 200).map(([a, b]) => [a, text(b, 100, `${name}: a value match`)]).filter(x => x[1]);
+          if (Object.keys(f.map).some(a => !SC.strip(a))) no('the match for blank cells', 'blanks are only filled by a value for blanks');
+          const pairs = Object.entries(f.map).slice(0, 200).filter(([a]) => a !== '__proto__' && SC.strip(a) && a.length <= 200).map(([a, b]) => [a, text(b, 100, `${name}: a value match`)]).filter(x => x[1]);
           const ok = o.allowed ? pairs.filter(([a, b]) => o.allowed.includes(b) || (skip(`${name}: the match ${show(a)} to ${show(b)} was left out, because that value is not allowed.`), false)) : pairs;
           if (ok.length) o.map = Object.fromEntries(ok);
         }

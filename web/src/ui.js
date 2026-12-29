@@ -82,7 +82,7 @@ async function addStep(step, note) {
 }
 
 async function openFile(data, name, opts = {}) {
-  S.error = ''; document.body.classList.add('busy');
+  S.error = ''; S.mine.vals = []; document.body.classList.add('busy'); // values are shared only when picked for this file
   try {
     const r = await call('open', { data, name, ...opts });
     Object.assign(S, { file: r.file, before: r.before, safe: r.safe, offset: 0, filter: null, view: 'cleaned', skipped: new Set(), tab: 'fix', open: new Set() });
@@ -314,9 +314,11 @@ async function mineForm() {
     $('#copied', d).textContent = ok ? 'Copied. Paste it into your AI chat, then bring the whole reply back here.' : 'Your browser did not allow copying. The request is selected below, so copy it from there.';
   };
 }
+/* The same target for the preview and for real use, so what was shown is what is used. */
+const mineTarget = s => ({ target: s.target, fields: s.fields.map(f => f.source ? { ...f, auto: false } : { ...f, source: '' }) });
 async function minePreview({ setup, notes, left }) {
   const open = !!S.file, steps = [...plain(), ...setup.steps];
-  let t = open ? await call('trial', { steps, target: setup }) : null;
+  let t = open ? await call('trial', { steps, target: mineTarget(setup) }) : null;
   if (t) {
     let lost = 0; setup.fields.forEach((f, i) => { const u = new Set(t.fields[i].unknown); if (u.size) { lost += u.size; const m = Object.entries(f.map).filter(([k]) => !u.has(k)); if (m.length) f.map = Object.fromEntries(m); else delete f.map; } });
     if (lost) left.push(`${many(lost, 'value match', 'value matches')} left out, because your file has no such value.`);
@@ -332,7 +334,7 @@ async function minePreview({ setup, notes, left }) {
     <p class="help">An AI chat can be wrong about a system's rules, so check them against its import guide.${S.target ? ' Your current fields are kept, and you can go back to them.' : ''}</p><button type="button" class="btn quiet" data-m="back">Back to the request and reply</button>`, 'Use it', async () => {
     if (!open) { S.pending = { mine: true, steps: [], target: setup.target, fields: setup.fields }; S.error = ''; drawStart(); say('Setup ready. Now open your spreadsheet.'); return ''; }
     const was = { steps: [...S.steps], target: S.target };
-    S.before_mine = was; S.steps = [...S.steps, ...setup.steps.map(withId)]; S.target = { target: setup.target, fields: setup.fields.map(f => f.source ? { ...f, auto: false } : { ...f, source: '' }) }; S.tab = 'match'; S.view = 'cleaned'; S.offset = 0; S.filter = null; S.open.clear();
+    S.before_mine = was; S.steps = [...S.steps, ...setup.steps.map(withId)]; S.target = mineTarget(setup); S.tab = 'match'; S.view = 'cleaned'; S.offset = 0; S.filter = null; S.open.clear();
     if (await run(`${many(setup.fields.length, 'field')} added.`) === false) { const why = S.error; S.steps = was.steps; S.target = was.target; S.before_mine = null; await run(); return why || 'That setup could not be used.'; }
     return '';
   });
