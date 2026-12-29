@@ -1,0 +1,24 @@
+```json
+{
+  "spreadsheet_cleaner_setup": 1,
+  "target": "Harbor CRM",
+  "steps": [
+    {"type": "split_column", "columns": ["Contact Name"], "mode": "full_name", "into": ["Contact First", "Contact Middle", "Contact Last", "Contact Suffix"]}
+  ],
+  "fields": [
+    {"name": "ExternalId", "source": "Client ID"},
+    {"name": "First Name", "source": "Contact First"},
+    {"name": "Last Name", "source": "Contact Last"},
+    {"name": "Email", "source": "E-mail", "type": "email", "required": true},
+    {"name": "Status", "source": "Status Cd", "allowed": ["Active", "Inactive"], "map": {"A": "Active", "I": "Inactive"}}
+  ],
+  "notes": [
+    "Status codes P and X are not mapped because their meaning was not given. Decide if each is Active or Inactive before loading.",
+    "I assumed A means Active, I means Inactive, and Client ID is the ExternalId.",
+    "Only Email was marked required. Check if ExternalId must also be filled in and unique.",
+    "Middle names and suffixes are split out but have no field in Harbor CRM. Check a few split names.",
+    "No field was listed for Company, Home Phone, City State Zip, Zip, Signup, Balance or Old Notes, so they are not mapped.",
+    "If you use Company later, check near matches: Bluefern Supply Co, Cedar Loop Clinc, Pinebrook School, Vale & Harbor LLC."
+  ]
+}
+```

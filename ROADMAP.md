@@ -133,6 +133,7 @@ migration guides tell people to do by hand:
 - **Cell-level change log** with original row numbers.
 - **Lists people keep by hand** - headings, totals, and notes out of the records,
   row colors, short forms, `48k`, and links to another list.
+- **Make It My Own** - the person's own AI chat drafts the setup, the app checks it.
 - **Browser app** - one page, no install, no network access, same setup file.
 
 ### Later, if the need is there

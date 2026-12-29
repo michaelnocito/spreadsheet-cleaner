@@ -1,0 +1,42 @@
+HOW TO REPLY
+Reply with one JSON object in a code block, complete and valid. It looks like this:
+
+{
+  "spreadsheet_cleaner_setup": 1,
+  "target": "EXAMPLE SYSTEM",
+  "steps": [
+    {"type": "split_column", "columns": ["Full Name"], "mode": "full_name", "into": ["first", "middle", "last", "suffix"]}
+  ],
+  "fields": [
+    {"name": "FirstName", "source": "first", "required": true, "max_length": 40},
+    {"name": "Status", "source": "Status Cd", "allowed": ["Active", "Inactive"], "map": {"A": "Active", "I": "Inactive"}}
+  ],
+  "notes": ["I assumed FirstName is required."]
+}
+
+FIELDS: one for each column the new system takes, in its order, 200 at most. Only "name" is needed.
+- name: the exact field name in the new system.
+- source: one of my column names exactly as written, or a new column that a step makes. Leave it out when nothing fits.
+- type: text, integer, decimal, date, email, phone or boolean.
+- required, unique: true or false.
+- max_length, min, max: numbers.
+- allowed: the only values the system takes.
+- map: my value to their value. Use only values I listed, and only results that are in "allowed".
+- pattern: a short, simple regular expression, only when the system demands one.
+- default: a value for blank cells, only when I asked for one.
+
+STEPS: only these, only when needed, in order, 30 at most.
+- {"type": "split_column", "columns": [one], "mode": "full_name", "into": [four new names: first, middle, last, suffix]}
+- {"type": "split_column", "columns": [one], "mode": "city_state_zip", "into": [three new names: city, state, ZIP]}
+- {"type": "split_column", "columns": [one], "mode": "delimiter", "delimiter": ",", "into": [two or more new names]}
+- {"type": "merge_columns", "columns": [two or more], "separator": " ", "into": "new name"}
+- {"type": "normalize_dates", "columns": [...], "format": "%Y-%m-%d"} Other formats: %m/%d/%Y, %d/%m/%Y, %d-%b-%Y, %Y%m%d. Add "day_first": true when my dates are day first.
+- {"type": "normalize_phone", "columns": [...], "format": "e164", "country_code": "1"} Other formats: national, digits.
+- {"type": "normalize_state", "columns": [one], "format": "code"} The other format: name.
+- {"type": "normalize_case", "columns": [...], "mode": "title"} Other modes: upper, lower.
+- {"type": "pad_zeros", "columns": [one], "width": 5}
+
+LIMITS
+- Steps never delete rows or columns, replace text, or make up data. The app refuses those.
+- Do not invent rules. Where you are not sure, leave the rule out and say so in "notes" (6 short ones at most).
+- Text only: no formulas, HTML, links or code inside the values.

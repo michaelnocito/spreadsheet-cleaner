@@ -36,8 +36,8 @@ const Core = (() => {
     }
   }
 
-  function fillAuto(cols) {
-    const open = target.fields.filter(f => f.auto !== false), taken = new Set(target.fields.filter(f => f.auto === false).map(f => f.source));
+  function fillAuto(cols, tg = target) {
+    const open = tg.fields.filter(f => f.auto !== false), taken = new Set(tg.fields.filter(f => f.auto === false).map(f => f.source));
     const m = SC.suggestMapping(open.map(f => f.name), cols.filter(c => !taken.has(c)));
     open.forEach((f, i) => { f.source = m[i].source; f.reason = m[i].source ? m[i].reason : ''; });
   }
@@ -94,6 +94,13 @@ const Core = (() => {
         };
       }
       return out;
+    },
+    /* What a setup would do, without doing it: Make It My Own shows this before anything changes. */
+    trial({ steps, target: tg }) {
+      const c = SC.clean(raw, steps); tg = JSON.parse(JSON.stringify(tg)); fillAuto(c.table.cols, tg);
+      const p = SC.prepare(c.table, tg, listsFor(tg));
+      return { ready: p.ready.length, fix: p.fix.length, reasons: p.reasons.slice(0, 4), changed: c.records.map(r => [r.at, r.changed]),
+        fields: tg.fields.map(f => { const have = new Set(columnValues(c.table, f.source).map(SC.strip)); return { source: c.table.cols.includes(f.source) ? f.source : '', unknown: Object.keys(f.map || {}).filter(k => !have.has(SC.strip(k))) }; }) };
     },
     page({ view, offset, limit, issue, reason }) {
       let cols, rows, nums, marks = [], keep = null;

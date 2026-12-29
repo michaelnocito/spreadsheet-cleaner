@@ -1,5 +1,13 @@
 # Changes
 
+## 0.6.0 (2026-12-29)
+
+**New**
+- Make It My Own, in the browser app: copy a request to the AI chat you already use, paste the
+  reply back, and get your new system's fields, rules, and column matches. The app never contacts
+  an AI. It checks the reply, shows what it would do to your file, and keeps what you had.
+- A Claude skill with the same reply format, in `web/claude-skill/make-it-my-own/`.
+
 ## 0.5.2 (2026-12-28)
 
 **New**

@@ -2,6 +2,7 @@
 
     python web/build.py            # writes docs/app/index.html
     python web/build.py --claude OUT.html   # the copy for a Claude artifact
+    python web/build.py --skill OUT.zip     # the Make It My Own skill for Claude
 
 Everything (engine, fonts, picture, sample) is placed inside the page, so it
 works with no connection and makes no requests.
@@ -12,6 +13,7 @@ from __future__ import annotations
 import base64
 import json
 import sys
+import zipfile
 from pathlib import Path
 
 import yaml
@@ -63,6 +65,8 @@ def build(for_claude: bool) -> str:
         "/*CSS*/": css,
         "/*ENGINE*/": engine,
         "/*SAMPLE*/": json.dumps(sample).replace("<", "\\u003c"),
+        "/*FORMAT*/": read("mine_format.txt"),
+        "/*MINE*/": read("mine.js"),
         "/*UI*/": read("ui.js"),
         "/*LOGO*/": logo,
         "@VERSION@": version,
@@ -73,12 +77,34 @@ def build(for_claude: bool) -> str:
     return page
 
 
+SKILL = WEB / "claude-skill/make-it-my-own/SKILL.md"
+
+
+def build_skill() -> str:
+    """The Claude skill, with the same reply format the app puts in its request."""
+    intro = (SRC / "skill_intro.md").read_text(encoding="utf-8")
+    return intro.rstrip() + "\n\n" + (SRC / "mine_format.txt").read_text(encoding="utf-8")
+
+
+def write_skill_zip(out: Path) -> None:
+    """The zip a person uploads to Claude. Fixed dates, so the same text gives the same file."""
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        info = zipfile.ZipInfo("spreadsheet-cleaner-make-it-my-own/SKILL.md", (2026, 12, 29, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        z.writestr(info, build_skill())
+
+
 if __name__ == "__main__":
-    if "--claude" in sys.argv:
+    if "--skill" in sys.argv:
+        out = Path(sys.argv[sys.argv.index("--skill") + 1])
+        write_skill_zip(out)
+    elif "--claude" in sys.argv:
         out = Path(sys.argv[sys.argv.index("--claude") + 1])
         out.write_text(build(True), encoding="utf-8")
     else:
         out = REPO / "docs/app/index.html"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(build(False), encoding="utf-8")
+        SKILL.parent.mkdir(parents=True, exist_ok=True)
+        SKILL.write_text(build_skill(), encoding="utf-8")
     print(f"Wrote {out} ({out.stat().st_size / 1024:.0f} KB)")
