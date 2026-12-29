@@ -105,6 +105,8 @@ web/
 ├── build.py               # inlines everything into docs/app/index.html
 └── src/
     ├── engine.js          # port of the Python engine (checks, steps, mapping)
+    ├── mine.js            # Make It My Own: the request, and the checks on the reply
+    ├── mine_format.txt    # the reply format, shared by the app and the Claude skill
     ├── xlsx.js            # small .xlsx reader and writer, no dependencies
     ├── core.js            # working state and heavy work, in a Web Worker
     ├── report.js          # the sign-off report

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <!--
-Spreadsheet Cleaner, browser version, v0.5.2
+Spreadsheet Cleaner, browser version, v0.6.0
 Built from web/src by web/build.py in github.com/michaelnocito/spreadsheet-cleaner. Edit there, then rebuild.
 Copyright (c) 2026 Michael Nocito. MIT License.
 
@@ -11,6 +11,7 @@ App brief
 - Core action: open a file and see its problems. One tap, or drop the file.
 - Always in view: the data (beside the tools on a PC, one tap away on a phone).
 - Three places: Fix, Match, Download. Every fix can be undone.
+- Make It My Own: a request to copy, a reply to paste, a check, a preview. The app never contacts an AI. A reply can add fields, rules, matches and the listed steps. It cannot remove data, run code, or replace earlier choices for good.
 - In the way: accounts, uploads, tutorials. There are none.
 
 Site standards on: look, screens, accessibility, words. Off: lessons, sign-in, sync, references.
@@ -18,6 +19,7 @@ Skipped: Analytics, because this page promises that nothing leaves the device.
 Skipped: saving work in the browser, because the files can hold private records. The setup file does that job.
 
 Changelog
+- 0.6.0 (2026-12-29): Make It My Own. Your own AI chat writes the fields and rules for your system, and the app checks the reply.
 - 0.5.2 (2026-12-28): rows that are not records come out, capitals follow the column, 48k and 48000 USD become numbers, row colors and short forms are found, and a field can be checked against another file.
 - 0.5.1 (2026-12-28): Excel errors are reported, long IDs and fractions of a second are kept, and client text cannot run as a formula.
 - 0.5.0 (2026-12-28): first browser version.
@@ -101,6 +103,8 @@ label.f,.f{display:grid;gap:5px;font-weight:600;font-size:15px}.f small,.help{fo
 .drop{border:2px dashed var(--fb);border-radius:24px;background:var(--tile);padding:28px 20px;display:grid;justify-items:center;gap:12px;text-align:center;transition:background .15s}
 .drop.over{background:color-mix(in srgb,var(--fb) 34%,var(--card))}.drop img{width:72px;height:72px;filter:drop-shadow(0 6px 8px rgba(20,40,70,.16))}.drop p{color:var(--ink);font-size:15px}
 .gets{display:grid;gap:14px}.gets li{display:grid;gap:2px;padding-left:16px;border-left:3px solid var(--fb)}.gets b{font-weight:700}.gets span{color:var(--muted);font-size:15px}
+.card.mine{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;max-width:none;padding:14px 16px}.card.mine p{flex:1 1 220px;color:var(--muted);font-size:15px}
+.mine-dlg h3{margin-top:10px}.mono{font-family:ui-monospace,Consolas,Menlo,monospace}.plainlist{display:grid;gap:6px;padding-left:20px;list-style:disc;font-size:15px;color:var(--muted);overflow-wrap:anywhere}.warnbox{background:var(--warm);color:var(--warm-ink);border-radius:14px;padding:12px 16px}dialog .steps li{grid-template-columns:1fr;overflow-wrap:anywhere}
 .err{background:var(--bad-soft);color:var(--bad);border-radius:14px;padding:12px 16px;font-weight:600;display:flex;gap:10px;align-items:center;justify-content:space-between}
 
 /* work */
@@ -150,6 +154,7 @@ body.on{height:100vh;overflow:hidden;display:grid;grid-template-rows:auto auto 1
 @media (prefers-reduced-motion:no-preference){.drop img{animation:fl 5.5s ease-in-out infinite}@keyframes fl{50%{transform:translateY(-6px)}}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
+@media (max-width:640px){.start{gap:20px}.drop img{width:52px;height:52px}.drop{padding-block:20px}}
 </style>
 </head>
 <body>
@@ -162,8 +167,8 @@ body.on{height:100vh;overflow:hidden;display:grid;grid-template-rows:auto auto 1
 </header>
 <div class="palette" id="palette" role="group" aria-label="Colors and light mode" hidden></div>
 <main id="main" tabindex="-1"></main>
-<footer class="foot"><nav aria-label="Site"><ul><li><a href="https://michaelnocito.github.io/">Home</a></li><li><a href="../">About this tool</a></li><li><a href="https://michaelnocito.github.io/privacy.html">Privacy</a></li><li><a href="https://michaelnocito.github.io/analyst-prep-kit/contact.html">Contact</a></li><li><a href="index.html" download="Spreadsheet-Cleaner_v0.5.2.html">Save a copy to use offline</a></li></ul></nav>
-<p>This page counts no visits and cannot send your file anywhere. The sample names and data are made up.</p><p>&copy; 2026 Michael Nocito. v0.5.2. Art: Fluent Emoji by Microsoft (MIT).</p></footer>
+<footer class="foot"><nav aria-label="Site"><ul><li><a href="https://michaelnocito.github.io/">Home</a></li><li><a href="../">About this tool</a></li><li><a href="https://michaelnocito.github.io/privacy.html">Privacy</a></li><li><a href="https://michaelnocito.github.io/analyst-prep-kit/contact.html">Contact</a></li><li><a href="index.html" download="Spreadsheet-Cleaner_v0.6.0.html">Save a copy to use offline</a></li></ul></nav>
+<p>This page counts no visits and cannot send your file anywhere. The sample names and data are made up.</p><p>&copy; 2026 Michael Nocito. v0.6.0. Art: Fluent Emoji by Microsoft (MIT).</p></footer>
 <div id="live" class="sr" role="status" aria-live="polite"></div>
 <input type="file" id="file" class="sr" tabindex="-1" aria-hidden="true" accept=".csv,.tsv,.txt,.xlsx,.xlsm">
 <script id="engine">/* A small .xlsx reader and writer with no dependencies.
@@ -294,7 +299,7 @@ const XLSXLite = (() => {
    Web Worker or in Node. */
 const SC = (() => {
   'use strict';
-  const VERSION = '0.5.2';
+  const VERSION = '0.6.0';
 
   // ---- text ------------------------------------------------------------------
   const WS = '[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
@@ -1244,7 +1249,7 @@ const SC = (() => {
   const unguard = v => /^'+[=@+\t\r-]/.test(v) ? v.slice(1) : v;
   const toCsv = (head, rows, review = false) => (review ? '\ufeff' : '') + [head, ...rows].map(r => r.length === 1 && String(r[0]) === '' ? '""' : r.map(v => csvCell(review ? guard(String(v)) : String(v))).join(',')).join('\n') + '\n';
 
-  return { VERSION, load, profile, defaultSteps, clean, STEPS, TYPES, DIMS, DIM_LABEL, suggestMapping, prepare, extraRows, isThousands, currencyOf, colorName, nearDuplicates, groupSimilar, count, toCsv, unguard, pyRegex, isExcelError, strip, LoadError,
+  return { VERSION, load, profile, defaultSteps, clean, STEPS, TYPES, DIMS, DIM_LABEL, suggestMapping, prepare, extraRows, isThousands, currencyOf, colorName, nearDuplicates, groupSimilar, count, toCsv, guard, unguard, pyRegex, isExcelError, strip, LoadError,
     _t: { cleanNumber, readDate, strftime, dateOrder, repairEncoding, fingerprint, titleCase, splitName, splitCity, formatPhone, formatState, ratio, infer, isAmbiguousDate } };
 })();
 
@@ -1309,8 +1314,8 @@ const Core = (() => {
     }
   }
 
-  function fillAuto(cols) {
-    const open = target.fields.filter(f => f.auto !== false), taken = new Set(target.fields.filter(f => f.auto === false).map(f => f.source));
+  function fillAuto(cols, tg = target) {
+    const open = tg.fields.filter(f => f.auto !== false), taken = new Set(tg.fields.filter(f => f.auto === false).map(f => f.source));
     const m = SC.suggestMapping(open.map(f => f.name), cols.filter(c => !taken.has(c)));
     open.forEach((f, i) => { f.source = m[i].source; f.reason = m[i].source ? m[i].reason : ''; });
   }
@@ -1367,6 +1372,13 @@ const Core = (() => {
         };
       }
       return out;
+    },
+    /* What a setup would do, without doing it: Make It My Own shows this before anything changes. */
+    trial({ steps, target: tg }) {
+      const c = SC.clean(raw, steps); tg = JSON.parse(JSON.stringify(tg)); fillAuto(c.table.cols, tg);
+      const p = SC.prepare(c.table, tg, listsFor(tg));
+      return { ready: p.ready.length, fix: p.fix.length, reasons: p.reasons.slice(0, 4), changed: c.records.map(r => [r.at, r.changed]),
+        fields: tg.fields.map(f => { const have = new Set(columnValues(c.table, f.source).map(SC.strip)); return { source: c.table.cols.includes(f.source) ? f.source : '', unknown: Object.keys(f.map || {}).filter(k => !have.has(SC.strip(k))) }; }) };
     },
     page({ view, offset, limit, issue, reason }) {
       let cols, rows, nums, marks = [], keep = null;
@@ -1426,7 +1438,213 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 }
 </script>
 <script type="application/json" id="sample">{"csv": "Client contact export\n\"Prepared for migration, made-up data\"\n\nClient ID,Contact Name,Company,E-mail,Home Phone,City State Zip,Zip,Status Cd,Signup,Balance,Old Notes\nC-1001,\"Hollis, Dana M\",Bluefern Supply Co.,dana.hollis@example.com,(856) 555-0101,\"Camden, NJ 08102\",8102,A,03/14/2021,\"$1,250.00\",Prefers email\nC-1002,Marcus Tillery,Bluefern Supply Co,MARCUS.TILLERY@EXAMPLE.COM,856.555.0102,\"Vineland, New Jersey 08360\",8360,A,2021-04-02,980.5,\nC-1003,Priya Venn,Northgate Dental,priya.venn@example.com,856-555-0103 x12,Trenton NJ 08608,8608,I,4/28/2021,$0.00,N/A\nC-1004,Sof\u00c3\u00ada Ibarra,Northgate  Dental,sofia.ibarra@example.com,8565550104,\"Newark, NJ 07102\",7102,A,05/17/2021,\"2,300\",Second office\nC-1005,Owen Petrakis Jr.,Harbor & Vale LLC,owen.p@example.com,+1 856 555 0105,\"Wilmington, DE 19801\",19801,P,\"June 3, 2021\",415.25,\nC-1006,Lena Okafor,HARBOR & VALE LLC,lena.okafor@example,856 555 0106,\"Dover, Delaware 19901\",19901,A,2021-06-21,$88.10,-\nC-1007,Tobias Reyn,Vale & Harbor LLC,tobias.reyn@example.com,555-0107,\"Philadelphia, PA 19103\",19103,a,07/08/2021,\"1,040.00\",\nC-1008,Amara de la Cruz,Cedar Loop Clinic,amara.dlc@example.com,(856) 555-0108,\"Cherry Hill, NJ 08002\",8002,A,07/30/2021,\"$3,412.75\",VIP\nC-1009,Dana Hollis,Bluefern Supply Co.,Dana.Hollis@example.com,,\"Camden, NJ 08102\",8102,A,03/14/2021,,Duplicate of 1001?\nC-1010,Grant Whitlow,Cedar Loop Clinc,grant.whitlow@example.com,856-555-0110,\"Glassboro, NJ 08028\",8028,I,08/19/2021,$560.00,\nC-1011,Ines Carrow,Pinebrook Schools,ines.carrow@example.com,856/555/0111,\"Princeton, N.J. 08540\",8540,A,9/9/2021,720,n/a\nC-1012,Kofi Brandt,Pinebrook Schools\u200b,kofi.brandt@example.com,(856)555-0112,\"Allentown, PA 18101\",18101,X,09/27/2021,\"$1,999.99\",\n,,,,,,,,,,\nC-1013,Maeve Sandoval,Pinebrook School,maeve.sandoval@example.com,856-555-0113,\"Edison, NJ 08817\",8817,A,10/12/2021,$145.00,\nC-1014,Joel Ferrante,Orchard Lane Farms,,856-555-0114,\"Salem, NJ 08079\",8079,A,10/30/2021,(75.00),Credit on file\nC-1015,Ruth Adeyemi,Orchard Lane Farms,ruth.adeyemi@example.com,8565550115,\"Newark, DE 19711\",19711,A,11/15/2021,\"$2,018.40\",\nC-1015,Ruth Adeyemi,Orchard Lane Farms,ruth.adeyemi@example.com,8565550115,\"Newark, DE 19711\",19711,A,11/15/2021,\"$2,018.40\",\nC-1016,Silas Monroe,Cedar Loop Clinic,silas.monroe@example.com,856-555-0116,\"Reading, PA 19601\",19601,I,12/03/2021,$310.00,Moved\nC-1017,Hana Whitcombe,Northgate Dental,hana.whitcombe@example.com,(856) 555-0117,\"Camden, NJ 08103\",8103,A,12/22/2021,$675.30,\nC-1018,Theo O\u00e2\u20ac\u2122Rourke,Harbor & Vale LLC,theo.orourke@example.com,+18565550118,\"Lancaster, PA 17601\",17601,P,2022-01-05,$90.00,\n", "schema": {"target": "CRM Contacts", "key": "External ID", "fields": [{"name": "External ID", "source": "Client ID", "pattern": "C-[0-9]{4}"}, {"name": "First Name", "source": "first_name", "required": true, "max_length": 40}, {"name": "Last Name", "source": "last_name", "required": true, "max_length": 40}, {"name": "Email", "source": "E-mail", "type": "email", "required": true}, {"name": "Phone", "source": "Home Phone", "type": "phone"}, {"name": "Account Name", "source": "Company", "required": true}, {"name": "City", "source": "city"}, {"name": "State", "source": "state", "max_length": 2}, {"name": "Postal Code", "source": "postal_code", "pattern": "[0-9]{5}"}, {"name": "Status", "source": "Status Cd", "map": {"A": "Active", "a": "Active", "I": "Inactive", "P": "Pending"}, "allowed": ["Active", "Inactive", "Pending"]}, {"name": "Start Date", "source": "Signup", "type": "date"}, {"name": "Balance", "source": "Balance", "type": "decimal", "default": "0"}], "settings": {"extra_columns": "ignore"}}}</script>
-<script>{
+<script type="text/plain" id="format">HOW TO REPLY
+Reply with one JSON object in a code block, complete and valid. It looks like this:
+
+{
+  "spreadsheet_cleaner_setup": 1,
+  "target": "EXAMPLE SYSTEM",
+  "steps": [
+    {"type": "split_column", "columns": ["Full Name"], "mode": "full_name", "into": ["first", "middle", "last", "suffix"]}
+  ],
+  "fields": [
+    {"name": "FirstName", "source": "first", "required": true, "max_length": 40},
+    {"name": "Status", "source": "Status Cd", "allowed": ["Active", "Inactive"], "map": {"A": "Active", "I": "Inactive"}}
+  ],
+  "notes": ["I assumed FirstName is required."]
+}
+
+FIELDS: one for each column the new system takes, in its order, 200 at most. Only "name" is needed.
+- name: the exact field name in the new system.
+- source: one of my column names exactly as written, or a new column that a step makes. Leave it out when nothing fits.
+- type: text, integer, decimal, date, email, phone or boolean.
+- required, unique: true or false.
+- max_length, min, max: numbers.
+- allowed: the only values the system takes.
+- map: my value to their value. Use only values I listed, and only results that are in "allowed".
+- pattern: a short, simple regular expression, only when the system demands one.
+- default: a value for blank cells, only when I asked for one.
+
+STEPS: only these, only when needed, in order, 30 at most.
+- {"type": "split_column", "columns": [one], "mode": "full_name", "into": [four new names: first, middle, last, suffix]}
+- {"type": "split_column", "columns": [one], "mode": "city_state_zip", "into": [three new names: city, state, ZIP]}
+- {"type": "split_column", "columns": [one], "mode": "delimiter", "delimiter": ",", "into": [two or more new names]}
+- {"type": "merge_columns", "columns": [two or more], "separator": " ", "into": "new name"}
+- {"type": "normalize_dates", "columns": [...], "format": "%Y-%m-%d"} Other formats: %m/%d/%Y, %d/%m/%Y, %d-%b-%Y, %Y%m%d. Add "day_first": true when my dates are day first.
+- {"type": "normalize_phone", "columns": [...], "format": "e164", "country_code": "1"} Other formats: national, digits.
+- {"type": "normalize_state", "columns": [one], "format": "code"} The other format: name.
+- {"type": "normalize_case", "columns": [...], "mode": "title"} Other modes: upper, lower.
+- {"type": "pad_zeros", "columns": [one], "width": 5}
+
+LIMITS
+- Steps never delete rows or columns, replace text, or make up data. The app refuses those.
+- Do not invent rules. Where you are not sure, leave the rule out and say so in "notes" (6 short ones at most).
+- Text only: no formulas, HTML, links or code inside the values.
+</script>
+<script>/* Make It My Own: the request a person copies to their own AI chat, and the checks on what comes back.
+   The app never contacts an AI. A reply is text from a stranger: only known fields, types, sizes and columns get through. */
+const Mine = (() => {
+  'use strict';
+  const EXAMPLE = 'EXAMPLE SYSTEM', FLAG = 'spreadsheet_cleaner_setup';
+  const KINDS = [['contacts', 'People or contacts'], ['companies', 'Companies or accounts'], ['deals', 'Deals or orders'], ['products', 'Products or stock'], ['employees', 'Employees'], ['records', 'Something else']];
+  const DATES = ['%Y-%m-%d', '%m/%d/%Y', '%d/%m/%Y', '%d-%b-%Y', '%Y%m%d'];
+  const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const show = v => { const s = typeof v === 'string' ? v : JSON.stringify(v) ?? String(v); return `"${s.length > 40 ? s.slice(0, 40) + '...' : s}"`; };
+
+  /* o: {system, kind, notes, columns: [{name, type, values?}] or null}. Never holds rows. */
+  function request(o, format) {
+    const cols = o.columns, lists = (cols || []).filter(c => c.values && c.values.length);
+    return `I am moving ${o.kind || 'records'} into ${o.system || 'a new system'}. Please write a setup for Spreadsheet Cleaner, an app that checks and reshapes my spreadsheet on my own device. You will not see my data, only what is written here.
+
+WHAT THE NEW SYSTEM EXPECTS
+${o.notes || `I have no notes on it. Use the usual import fields${o.system ? ' for ' + o.system : ' for these records'}, and say in "notes" which ones I should check.`}
+
+MY SPREADSHEET
+${cols ? `Column names:\n${cols.map(c => `- ${JSON.stringify(c.name)}${c.type ? ` (${c.type})` : ''}`).join('\n')}` : 'I have not opened it yet. Leave out "source", "map" and "steps".'}${lists.length ? `\nValues used in some columns:\n${lists.map(c => `- ${JSON.stringify(c.name)}: ${c.values.map(v => JSON.stringify(v)).join(', ')}`).join('\n')}` : ''}
+
+${format.trim()}
+`;
+  }
+
+  // ---- reading the reply -------------------------------------------------------
+  /* Every complete {...} in the text, skipping braces inside quotes. */
+  function objects(text) {
+    const out = []; let at = 0, open = false;
+    for (let tries = 0; tries < 300; tries++) {
+      const start = text.indexOf('{', at); if (start < 0) break;
+      let depth = 0, quoted = false, end = -1;
+      for (let i = start; i < text.length; i++) {
+        const c = text[i];
+        if (quoted) { if (c === '\\') i++; else if (c === '"') quoted = false; } else if (c === '"') quoted = true; else if (c === '{') depth++; else if (c === '}' && !--depth) { end = i; break; }
+      }
+      if (end < 0) { open = true; at = start + 1; continue; }
+      out.push(text.slice(start, end + 1)); at = end + 1;
+    }
+    return { out, open };
+  }
+  const parse = s => { try { return JSON.parse(s); } catch (e) { return null; } };
+  /* Some chats turn quotes curly or leave a comma before a bracket. */
+  const mend = s => s.replace(/[\u201c\u201d\u201e]/g, '"').replace(/,(\s*[}\]])/g, '$1');
+  /* -> {setup} or {error}. The last setup wins, because a chat may correct itself. */
+  function read(text) {
+    text = String(text || '');
+    if (!text.trim()) return { error: 'Paste the reply first.' };
+    if (text.length > 400000) return { error: 'That is too long to be a setup. Paste only the chat\'s reply.' };
+    let sawExample = false, sawBroken = false, sawOpen = false;
+    for (const t of [text, mend(text)]) {
+      const { out, open } = objects(t); sawOpen = sawOpen || open; let best = null;
+      for (const piece of out) {
+        const v = parse(piece); if (!isObj(v)) { sawBroken = sawBroken || /"fields"|cleaner_setup/.test(piece); continue; }
+        if (!(FLAG in v) && !Array.isArray(v.fields)) continue;
+        if (v.target === EXAMPLE) { sawExample = true; continue; }
+        best = v;
+      }
+      if (best) return { setup: best };
+    }
+    if (sawExample && !sawBroken) return { error: 'That looks like the request, or its example. Paste the chat\'s own reply.' };
+    if (sawOpen && /"fields"|cleaner_setup/.test(text)) return { error: 'The reply looks cut off. Ask the chat to send the whole setup again, then paste all of it.' };
+    if (sawBroken) return { error: 'The setup in that reply has a typing mistake the app cannot read. Ask the chat: "Send it again as valid JSON."' };
+    return { error: 'No setup was found in that text. Paste the chat\'s whole reply, with the part between { and }.' };
+  }
+
+  // ---- checking it ---------------------------------------------------------------
+  /* A pattern must finish quickly on any cell: no repeated group, and few parts that can be longer or shorter. */
+  function patternProblem(p) {
+    if (p.length > 120) return 'too long';
+    if (/\\[1-9kpP]|\(\?/.test(p)) return 'too complex';
+    const bare = p.replace(/\\./g, 'x').replace(/\[[^\]]*\]/g, 'x');
+    if (/\)\s*[*+{]/.test(bare) || (bare.match(/[*+]|\{\d*,\d*\}/g) || []).length > 2 || (bare.match(/\?/g) || []).length > 3 || (bare.match(/\d+(?=[,\d]*\})/g) || []).some(n => +n > 200)) return 'too complex';
+    try { SC.pyRegex(`^(?:${p})$`); } catch (e) { return 'not valid'; }
+    return '';
+  }
+  /* cols: the table's columns now, or null with no file open.
+     -> {setup: {target, fields, steps}, notes, left: [what was not used and why]} or {error} */
+  function check(raw, cols) {
+    const left = [], seen = new Set(), skip = m => { if (!seen.has(m) && left.length < 60) { seen.add(m); left.push(m); } };
+    /* Plain text of a sensible size, or null. Refuses formulas, tags and hidden characters. */
+    const text = (v, max, what) => {
+      if (typeof v === 'number' && isFinite(v)) v = String(v);
+      if (typeof v !== 'string') { skip(`${what} was not text.`); return null; }
+      const s = v.trim();
+      if (!s || s.length > max) { skip(`${what} was ${s ? `longer than ${max} characters` : 'empty'}.`); return null; }
+      if (/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/.test(s)) { skip(`${what} held hidden characters.`); return null; }
+      if (SC.guard(s) !== s || /<\s*[a-z!/]|javascript:/i.test(s)) { skip(`${what} looked like a formula or code: ${show(s)}.`); return null; }
+      return s;
+    };
+    const known = cols ? [...cols] : [], key = s => s.trim().toLowerCase().replace(/\s+/g, ' ');
+    const column = v => { if (typeof v !== 'string') return ''; if (known.includes(v)) return v; const m = known.filter(c => key(c) === key(v)); return m.length === 1 ? m[0] : ''; };
+    const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+
+    // steps
+    const steps = [], asked = Array.isArray(raw.steps) ? raw.steps : [];
+    if (!cols && asked.length) skip('Cleaning steps need your file open first, so none were used.');
+    const pick = (list, v) => v === undefined || list.includes(v), REMOVES = ['dedupe_rows', 'drop_columns', 'drop_empty_columns', 'remove_extra_rows', 'find_replace', 'fill_missing', 'fill_down', 'map_values', 'blank_placeholders', 'blank_excel_errors'];
+    for (const s of cols ? asked.slice(0, 30) : []) {
+      if (!isObj(s) || typeof s.type !== 'string') { skip('A cleaning step had no type.'); continue; }
+      if (REMOVES.includes(s.type)) { skip(`The step ${show(s.type)} removes, fills in or replaces data, so it stays your choice. You can add it under Fix.`); continue; }
+      const at = (Array.isArray(s.columns) ? s.columns : [s.columns]).map(c => [c, column(c)]), bad = at.filter(x => !x[1]), names = [...new Set(at.map(x => x[1]).filter(Boolean))], what = `The step ${show(s.type)}`;
+      if (bad.length) { skip(`${what} names a column that is not in your file: ${show(bad[0][0])}.`); continue; }
+      const fresh = (list, n) => { const out = (Array.isArray(list) ? list : []).map(x => text(x, 80, 'A new column name')); return out.length >= n && out.length <= 10 && !out.includes(null) && new Set(out.map(key)).size === out.length && !out.some(x => known.some(k => key(k) === key(x))) ? out : null; };
+      let o = null;
+      if (s.type === 'split_column' && names.length === 1) {
+        const need = { full_name: 4, city_state_zip: 3, delimiter: 2 }[s.mode], into = need && fresh(s.into, need);
+        if (into && (s.mode === 'delimiter' ? typeof s.delimiter === 'string' && s.delimiter && s.delimiter.length <= 5 : into.length === need)) { o = { type: s.type, columns: names, mode: s.mode, into, keep_original: true }; if (s.mode === 'delimiter') o.delimiter = s.delimiter; }
+      } else if (s.type === 'merge_columns' && names.length >= 2) {
+        const into = fresh([s.into], 1), sep = s.separator === undefined ? ' ' : s.separator;
+        if (into && typeof sep === 'string' && sep.length <= 5 && !/[<>\n\r]/.test(sep)) o = { type: s.type, columns: names, separator: sep, into: into[0], keep_original: true };
+      } else if (s.type === 'normalize_dates') {
+        if (pick(DATES, s.format)) { o = { type: s.type, columns: names, format: s.format || DATES[0] }; if (s.day_first === true) o.day_first = true; }
+      } else if (s.type === 'normalize_phone') {
+        const cc = String(s.country_code ?? '1').replace(/^\+/, ''); if (pick(['e164', 'national', 'digits'], s.format) && /^[1-9]\d{0,2}$/.test(cc)) o = { type: s.type, columns: names, format: s.format || 'e164', country_code: cc };
+      } else if (s.type === 'normalize_state') { if (pick(['code', 'name'], s.format)) o = { type: s.type, columns: names, format: s.format || 'code' };
+      } else if (s.type === 'normalize_case') { if (['title', 'upper', 'lower'].includes(s.mode)) o = { type: s.type, columns: names, mode: s.mode };
+      } else if (s.type === 'pad_zeros') { if (names.length === 1 && whole(s.width, 2, 30)) o = { type: s.type, columns: names, width: s.width };
+      } else if (!['split_column', 'merge_columns'].includes(s.type)) { skip(`${what} is not one the app takes from a reply.`); continue; }
+      if (!o || !names.length) { skip(`${what} was missing something it needs, or its settings were not ones the app has.`); continue; }
+      steps.push(o); for (const n of o.type === 'split_column' ? o.into : o.type === 'merge_columns' ? [o.into] : []) known.push(n);
+    }
+    if (cols && asked.length > 30) skip(`Only the first 30 of ${asked.length} steps were read.`);
+
+    // fields
+    const fields = [], list = Array.isArray(raw.fields) ? raw.fields : [], KEYS = ['name', 'source', 'type', 'required', 'unique', 'max_length', 'min', 'max', 'allowed', 'map', 'pattern', 'default'];
+    if (list.length > 200) skip(`Only the first 200 of ${list.length} fields were read.`);
+    for (const f of list.slice(0, 200)) {
+      if (!isObj(f)) { skip('A field was not written as a field.'); continue; }
+      const name = text(f.name, 80, 'A field name'); if (!name) continue;
+      if (fields.some(x => x.name === name)) { skip(`${name} was listed twice. The first one is used.`); continue; }
+      const o = { name }, no = (k, why) => skip(`${name}: ${k} was left out, because ${why}.`), has = k => f[k] !== undefined && f[k] !== null && f[k] !== '';
+      for (const k of Object.keys(f)) if (!KEYS.includes(k)) no(show(k), 'the app has no such rule');
+      if (has('source') && cols) { const c = column(f.source); if (c) o.source = c; else no('its column', `${show(f.source)} is not in your file`); }
+      if (has('type')) { if (SC.TYPES.includes(f.type)) o.type = f.type; else no('type', `${show(f.type)} is not one the app knows`); }
+      for (const k of ['required', 'unique']) if (has(k)) { if (typeof f[k] === 'boolean') { if (f[k]) o[k] = true; } else no(k, 'it must be true or false'); }
+      if (has('max_length')) { if (whole(f.max_length, 1, 32767)) o.max_length = f.max_length; else no('the longest length', 'it is not a sensible number'); }
+      for (const k of ['min', 'max']) if (has(k)) { if (typeof f[k] === 'number' && isFinite(f[k])) o[k] = f[k]; else no(k === 'min' ? 'the smallest number' : 'the largest number', 'it is not a number'); }
+      if (o.min !== undefined && o.max !== undefined && o.min > o.max) { delete o.min; delete o.max; no('the number range', 'the smallest is above the largest'); }
+      if (has('allowed')) { if (Array.isArray(f.allowed)) { const a = [...new Set(f.allowed.slice(0, 200).map(v => text(v, 100, `${name}: an allowed value`)).filter(Boolean))]; if (a.length) o.allowed = a; if (f.allowed.length > 200) no('part of the allowed list', 'it holds more than 200 values'); } else no('the allowed list', 'it is not a list'); }
+      if (has('pattern')) { const why = typeof f.pattern === 'string' ? patternProblem(f.pattern) : 'not text'; if (why) no('the pattern', `it is ${why}`); else o.pattern = f.pattern; }
+      if (has('default')) { const d = text(f.default, 200, `${name}: the value for blanks`); if (d && o.allowed && !o.allowed.includes(d)) no('the value for blanks', `${show(d)} is not in the allowed list`); else if (d) o.default = d; }
+      if (has('map') && !cols) skip('Value matches need your file open first, so none were used.');
+      if (has('map') && cols) {
+        if (!isObj(f.map)) no('the value matches', 'they are not written as pairs');
+        else {
+          if (Object.keys(f.map).some(a => !SC.strip(a))) no('the match for blank cells', 'blanks are only filled by a value for blanks');
+          const pairs = Object.entries(f.map).slice(0, 200).filter(([a]) => a !== '__proto__' && SC.strip(a) && a.length <= 200).map(([a, b]) => [a, text(b, 100, `${name}: a value match`)]).filter(x => x[1]);
+          const ok = o.allowed ? pairs.filter(([a, b]) => o.allowed.includes(b) || (skip(`${name}: the match ${show(a)} to ${show(b)} was left out, because that value is not allowed.`), false)) : pairs;
+          if (ok.length) o.map = Object.fromEntries(ok);
+        }
+      }
+      fields.push(o);
+    }
+    if (!fields.length) return { error: 'That reply has no fields the app can use. Ask the chat to follow the "How to reply" part of the request.', left };
+    for (const k of Object.keys(raw)) if (![FLAG, 'target', 'steps', 'fields', 'notes'].includes(k)) skip(`${show(k)} is not something the app takes from a reply.`);
+    const target = (typeof raw.target === 'string' && text(raw.target, 80, 'The system name')) || 'New system';
+    const notes = (Array.isArray(raw.notes) ? raw.notes : []).slice(0, 6).filter(n => typeof n === 'string' && n.trim() && !/https?:|www\.|<\s*[a-z!/]/i.test(n)).map(n => n.replace(/\s+/g, ' ').trim().slice(0, 240));
+    return { setup: { target, fields, steps }, notes, left };
+  }
+  return { KINDS, request, read, check };
+})();
+
+{
 'use strict';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1446,7 +1664,7 @@ try {
 const call = (op, args) => worker ? new Promise((ok, no) => { waiting.set(++seq, { ok, no, op, args }); worker.postMessage({ id: seq, op, args }); }) : Core.call(op, args);
 
 // ---- state -------------------------------------------------------------------
-const S = { file: null, before: null, safe: [], steps: [], target: null, res: null, tab: 'fix', view: 'cleaned', offset: 0, filter: null, page: null, near: null, format: 'csv', error: '', skipped: new Set(), open: new Set() };
+const S = { file: null, before: null, safe: [], steps: [], target: null, res: null, tab: 'fix', view: 'cleaned', offset: 0, filter: null, page: null, near: null, format: 'csv', error: '', skipped: new Set(), open: new Set(), mine: { system: '', kind: 'contacts', notes: '', cols: true, vals: [], reply: '' }, before_mine: null };
 let sid = 0; const withId = s => ({ id: ++sid, s });
 const plain = () => S.steps.map(x => x.s);
 const SAMPLE = JSON.parse($('#sample').textContent);
@@ -1510,11 +1728,11 @@ async function addStep(step, note) {
 }
 
 async function openFile(data, name, opts = {}) {
-  S.error = ''; document.body.classList.add('busy');
+  S.error = ''; S.mine.vals = []; document.body.classList.add('busy'); // values are shared only when picked for this file
   try {
     const r = await call('open', { data, name, ...opts });
     Object.assign(S, { file: r.file, before: r.before, safe: r.safe, offset: 0, filter: null, view: 'cleaned', skipped: new Set(), tab: 'fix', open: new Set() });
-    if (!opts.keep) { S.steps = []; S.target = null; }
+    if (!opts.keep) { S.steps = []; S.target = null; S.before_mine = null; }
     if (S.pending) { applySetup(S.pending); S.pending = null; }
     document.body.classList.add('on'); await run(); $('#main').focus({ preventScroll: true }); scrollTo(0, 0);
     say(`${name} is open. ${many(r.file.rows, 'row')}, ${many(r.before.errors + r.before.warnings, 'finding')}.`);
@@ -1526,7 +1744,7 @@ async function takeFile(f) {
 }
 function applySetup(d) {
   S.steps = d.steps.filter(s => SC.STEPS[s.type]).map(withId);
-  S.target = Array.isArray(d.fields) ? { target: d.target || 'Target system', fields: d.fields.map(f => { const o = { ...f, source: f.source ?? f.name, auto: false }; if (o.lookup) o.lookup = { file: o.lookup.file, column: o.lookup.column }; if (d.key && f.name === d.key) o.unique = o.required = true; delete o.map_file; return o; }) } : null;
+  S.target = Array.isArray(d.fields) ? { target: d.target || 'Target system', fields: d.fields.map(f => { const o = { ...f, source: f.source ?? (d.mine ? '' : f.name), auto: d.mine && !f.source ? undefined : false }; if (o.lookup) o.lookup = { file: o.lookup.file, column: o.lookup.column }; if (d.key && f.name === d.key) o.unique = o.required = true; delete o.map_file; return o; }) } : null;
 }
 function chooseFile(accept, then) { const i = $('#file'); i.value = ''; i.accept = accept; i.onchange = () => { if (i.files[0]) then(i.files[0]); }; i.click(); }
 
@@ -1542,6 +1760,7 @@ function drawStart() {
     <button type="button" class="btn quiet" data-act="sample">Try it with a sample file</button>
     ${S.pending ? '<p class="tag ok">Setup loaded. Now open the spreadsheet it is for.</p>' : '<button type="button" class="btn quiet" data-act="setup">Open a saved setup</button>'}
   </div>
+  <div class="card mine"><button type="button" class="btn" id="mine" data-act="mine">Make It My Own</button><p>Fit it to the system you are loading into, with the AI chat you already use.</p></div>
   <ul class="gets"><li><b>A file that is ready to load</b><span>With the new system's column names, in its order.</span></li><li><b>A list of rows to fix</b><span>Each with its row number and the reason, so you can send it back.</span></li><li><b>A record of every change</b><span>What each cell was, what it became, and a report to sign.</span></li></ul></div>`;
 }
 
@@ -1584,18 +1803,20 @@ function issueCard(i) {
   return `<article class="card"><span class="tag ${i.severity === 'error' ? 'bad' : i.severity === 'info' ? 'plain' : ''}">${i.severity === 'error' ? 'Would break the load' : i.severity === 'info' ? 'Good to know' : 'Check'}</span><h3>${esc(plainly(i.title))}</h3><p>${esc(i.detail)}</p>${i.samples.length ? `<p class="ex">${i.samples.slice(0, 4).map(esc).join('<br>')}</p>` : ''}<div class="row">${main}${i.column || ['placeholder', 'excel_errors', 'lone_values', 'row_colors'].includes(i.code) ? btn('show', 'Show rows') : ''}${btn('skip', 'Skip', 'quiet')}</div></article>`;
 }
 
+const ruleWords = f => [f.required && 'required', f.unique && 'no repeats', f.type && f.type !== 'text' && TYPE[f.type].toLowerCase(), f.max_length && `up to ${f.max_length} characters`, f.allowed && f.allowed.length && many(f.allowed.length, 'allowed value'), f.pattern && 'pattern', f.lookup && `in ${f.lookup.file}`, f.default && 'default'].filter(Boolean);
 function matchTab() {
   const T = S.target, r = S.res.target;
   if (!T) return `<h2>What does the new system expect?</h2><p class="lede">Your columns get matched to its fields.</p>
-    <div class="pick"><button type="button" data-act="template"><b>Open its import template</b><span>A CSV or Excel file with its column names on the first row</span></button><button type="button" data-act="typefields"><b>Type or paste the field names</b><span>One on each line</span></button><button type="button" data-act="samefields"><b>Keep my column names</b><span>Then add rules, such as which ones are required</span></button><button type="button" data-act="setup"><b>Open a saved setup</b><span>From an earlier delivery of the same file</span></button></div>`;
+    <div class="pick"><button type="button" data-act="template"><b>Open its import template</b><span>A CSV or Excel file with its column names on the first row</span></button><button type="button" data-act="typefields"><b>Type or paste the field names</b><span>One on each line</span></button><button type="button" data-act="samefields"><b>Keep my column names</b><span>Then add rules, such as which ones are required</span></button><button type="button" id="mine" data-act="mine"><b>Make It My Own</b><span>Have your own AI chat write the fields and rules, then check them here</span></button><button type="button" data-act="setup"><b>Open a saved setup</b><span>From an earlier delivery of the same file</span></button></div>`;
   const found = r.fields.filter(f => f.source).length, cols = S.res.cols;
   return `<div><h2>${found} of ${T.fields.length} fields matched</h2></div><p class="lede">${r.fix ? `${many(r.fix, 'row')} would be refused. Open a field's rules to see why.` : 'Check each match, then add the rules the new system has.'}</p>
   <label class="f">New system<input id="tname" data-ch="tname" value="${esc(T.target)}" maxlength="80"></label>
-  <div class="map">${T.fields.map((f, i) => { const x = r.fields[i], rules = [f.required && 'required', f.unique && 'no repeats', f.type && f.type !== 'text' && TYPE[f.type].toLowerCase(), f.max_length && `up to ${f.max_length} characters`, f.allowed && f.allowed.length && many(f.allowed.length, 'allowed value'), f.pattern && 'pattern', f.lookup && `in ${f.lookup.file}`, f.default && 'default'].filter(Boolean);
+  <div class="map">${T.fields.map((f, i) => { const x = r.fields[i], rules = ruleWords(f);
     return `<div class="fieldrow"><div class="top"><h3>${esc(f.name)}</h3>${x.bad ? `<span class="tag bad">${many(x.bad, 'row')} to fix</span>` : x.source || f.default ? `<span class="tag ok">Ready</span>` : '<span class="tag plain">Empty</span>'}</div>
     <label class="f"><span class="sr">Column for ${esc(f.name)}</span><select id="src-${i}" data-ch="source" data-k="${i}"><option value="">Leave empty</option>${cols.map(c => `<option${c === x.source ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>${x.reason && f.auto !== false ? `<small>${x.reason === 'same name' ? 'Same name.' : `Suggested, ${esc(x.reason)}. Check it.`}</small>` : ''}</label>
     <details data-keep="f${i}"${S.open.has('f' + i) ? ' open' : ''}><summary>Rules${rules.length ? ': ' + esc(rules.join(', ')) : ''}</summary><div>${ruleForm(f, i, x)}</div></details></div>`; }).join('')}</div>
-  <div class="row"><button type="button" class="btn" data-act="addfield">Add a field</button><button type="button" class="btn quiet" data-act="cleartarget">Start over</button></div>
+  <div class="row"><button type="button" class="btn" data-act="addfield">Add a field</button><button type="button" class="btn quiet" data-act="cleartarget">Start over</button><button type="button" class="btn quiet" id="mine" data-act="mine">Make It My Own</button></div>
+  ${S.before_mine ? '<button type="button" class="btn quiet" data-act="unmine">Go back to how it was before Make It My Own</button>' : ''}
   ${r.unused.length ? `<div class="card"><h3>Columns that will not be loaded</h3><p>${r.unused.map(esc).join(', ')}</p></div>` : ''}
   <button type="button" class="btn go big wide" data-tab="get">See what is ready</button>`;
 }
@@ -1707,6 +1928,65 @@ async function columnMenu(col) {
   d.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) stepForm(b.dataset.t, col); });
 }
 
+// ---- Make It My Own --------------------------------------------------------------------
+/* Ask, copy, paste back, check. The app sends nothing: the person carries the text to a chat and back. */
+async function mineForm() {
+  const M = S.mine, cols = S.file ? S.res.after.columns : null, sets = (cols || []).filter(c => c.type === 'categorical' && c.distinct <= 20), values = {};
+  for (const c of sets) values[c.name] = (await call('column', { name: c.name })).values.slice(0, 20).map(v => v[0]);
+  const d = dialog('Make It My Own', `<p class="help">Your own AI chat writes the setup. The app checks it, and nothing changes until you say so.</p>
+    <h3>1. Say what you need</h3>${txt('system', 'New system', M.system, 'Such as HubSpot, Salesforce, or your own database', 'maxlength="80"')}${sel('kind', 'What you are moving', Mine.KINDS, M.kind)}
+    <label class="f">What it expects, if you know<small>Paste its field list or import rules. Leave it empty to start from the usual fields.</small><textarea name="notes" rows="4" maxlength="20000">${esc(M.notes)}</textarea></label>
+    ${cols ? box('cols', `Include my ${many(cols.length, 'column name')}`, M.cols) + (sets.length ? `<fieldset class="f"><legend>Include the values used in</legend><small>Helps match codes such as A to Active. Skip any that hold names.</small><div class="cols">${sets.map(c => `<label class="check"><input type="checkbox" name="vals" value="${esc(c.name)}"${M.vals.includes(c.name) ? ' checked' : ''}>${esc(c.name)}</label>`).join('')}</div></fieldset>` : '') : '<p class="help">Open your spreadsheet first if you want your columns matched too.</p>'}
+    <h3>2. Copy the request to your AI chat</h3><p class="help" id="holds"></p>
+    <button type="button" class="btn go wide" data-m="copy">Copy the request</button><p class="help" id="copied" role="status"></p>
+    <details data-m="read"><summary>Read it first</summary><textarea id="ask" class="mono" rows="10" readonly aria-label="The request"></textarea></details>
+    <h3>3. Paste the whole reply</h3><label class="f"><span class="sr">The reply</span><textarea name="reply" class="mono" rows="6" spellcheck="false" autocapitalize="off" placeholder="Extra words around the answer are fine">${esc(M.reply)}</textarea></label>`, 'Check the reply', async f => {
+    keep(); const got = Mine.read(M.reply); if (got.error) return got.error;
+    const c = Mine.check(got.setup, S.file ? S.res.cols : null); if (c.error) return [c.error, ...c.left.slice(0, 3)].join(' ');
+    try { await minePreview(c); } catch (e) { return 'That setup could not be tried on your file. Nothing was changed.'; }
+    return '';
+  });
+  d.classList.add('mine-dlg');
+  const f = $('form', d).elements, picks = () => $$('[name=vals]:checked', d), keep = () => { M.system = f.system.value.trim(); M.kind = f.kind.value; M.notes = f.notes.value.trim(); if (f.cols) M.cols = f.cols.checked; if (f.cols) M.vals = picks().map(i => i.value); M.reply = f.reply.value; };
+  const write = () => {
+    keep(); const withCols = cols && M.cols, used = withCols ? M.vals.filter(v => values[v]) : []; $$('[name=vals]', d).forEach(i => { i.disabled = !f.cols.checked; });
+    $('#ask', d).value = Mine.request({ system: M.system, kind: M.kind, notes: M.notes, columns: withCols ? cols.map(c => ({ name: c.name, type: TYPE[c.type].toLowerCase(), values: used.includes(c.name) ? values[c.name] : null })) : null }, $('#format').textContent);
+    $('#holds', d).textContent = `It holds what you typed above${withCols ? used.length ? `, your column names, and the values used in ${list(used)}` : ' and your column names' : ''}. It never holds your rows. The AI service you choose handles what you paste there, so leave out private details.`;
+  };
+  $('form', d).addEventListener('input', e => { if (e.target.id !== 'ask') { write(); $('#copied', d).textContent = ''; } }); write();
+  $('[data-m=copy]', d).onclick = async () => {
+    const a = $('#ask', d); let ok = false;
+    try { await navigator.clipboard.writeText(a.value); ok = true; } catch (e) { $('[data-m=read]', d).open = true; a.focus(); a.select(); try { ok = document.execCommand('copy'); } catch (x) { /* shown below */ } }
+    $('#copied', d).textContent = ok ? 'Copied. Paste it into your AI chat, then bring the whole reply back here.' : 'Your browser did not allow copying. The request is selected below, so copy it from there.';
+  };
+}
+/* The same target for the preview and for real use, so what was shown is what is used. */
+const mineTarget = s => ({ target: s.target, fields: s.fields.map(f => f.source ? { ...f, auto: false } : { ...f, source: '' }) });
+async function minePreview({ setup, notes, left }) {
+  const open = !!S.file, steps = [...plain(), ...setup.steps];
+  let t = open ? await call('trial', { steps, target: mineTarget(setup) }) : null;
+  if (t) {
+    let lost = 0; setup.fields.forEach((f, i) => { const u = new Set(t.fields[i].unknown); if (u.size) { lost += u.size; const m = Object.entries(f.map).filter(([k]) => !u.has(k)); if (m.length) f.map = Object.fromEntries(m); else delete f.map; } });
+    if (lost) left.push(`${many(lost, 'value match', 'value matches')} left out, because your file has no such value.`);
+    setup.fields.forEach((f, i) => { if (f.source && !t.fields[i].source) { left.push(`${f.name}: nothing in your file fills ${f.source}.`); delete f.source; } });
+  }
+  const from = setup.fields.map((f, i) => t ? t.fields[i].source : ''), hits = i => t.changed.filter(c => c[0] === plain().length + i).reduce((a, c) => a + c[1], 0), fills = setup.fields.filter(f => f.default);
+  const d = dialog('Check it before you use it', `<p><b>${esc(setup.target)}</b>: ${many(setup.fields.length, 'field')}${t ? `, ${from.filter(Boolean).length} matched to your columns` : ''}.${t ? ` On your file, ${many(t.ready, 'row')} would be ready and ${num(t.fix)} would need a fix.` : ' Your columns get matched when you open a file.'}</p>
+    ${fills.length ? `<p class="warnbox"><b>It fills in blank cells.</b> ${fills.map(f => `${esc(f.name)} becomes "${esc(f.default)}"`).join(', ')}.</p>` : ''}
+    <h3>Fields</h3><ul class="steps">${setup.fields.map((f, i) => `<li><span>${esc(f.name)}<small>${from[i] ? `From ${esc(from[i])}${f.source ? '' : ', the app\'s own guess'}` : t ? 'No column yet' : ''}${ruleWords(f).length ? `${from[i] || t ? '. ' : ''}Rules: ${esc(ruleWords(f).join(', '))}` : ''}</small>${f.allowed ? `<small>Allowed: ${f.allowed.map(esc).join(', ')}</small>` : ''}${f.pattern ? `<small>Pattern: ${esc(f.pattern)}</small>` : ''}${f.map ? `<small>Matches: ${Object.entries(f.map).map(([a, b]) => `${esc(a)} to ${esc(b)}`).join(', ')}</small>` : ''}</span></li>`).join('')}</ul>
+    ${setup.steps.length ? `<h3>Cleaning steps</h3><ul class="steps">${setup.steps.map((s, i) => `<li><span>${esc(STEP[s.type][2](s))}<small>${hits(i) ? many(hits(i), 'change') : 'Nothing to change'}${s.into ? `. Makes ${esc([].concat(s.into).join(', '))}` : ''}</small></span></li>`).join('')}</ul>` : ''}
+    ${notes.length ? `<h3>Notes from your AI chat</h3><ul class="plainlist">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+    ${left.length ? `<h3>Not used (${left.length})</h3><ul class="plainlist">${left.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+    <p class="help">An AI chat can be wrong about a system's rules, so check them against its import guide.${S.target ? ' Your current fields are kept, and you can go back to them.' : ''}</p><button type="button" class="btn quiet" data-m="back">Back to the request and reply</button>`, 'Use it', async () => {
+    if (!open) { S.pending = { mine: true, steps: [], target: setup.target, fields: setup.fields }; S.error = ''; drawStart(); say('Setup ready. Now open your spreadsheet.'); return ''; }
+    const was = { steps: [...S.steps], target: S.target };
+    S.before_mine = was; S.steps = [...S.steps, ...setup.steps.map(withId)]; S.target = mineTarget(setup); S.tab = 'match'; S.view = 'cleaned'; S.offset = 0; S.filter = null; S.open.clear();
+    if (await run(`${many(setup.fields.length, 'field')} added.`) === false) { const why = S.error; S.steps = was.steps; S.target = was.target; S.before_mine = null; await run(); return why || 'That setup could not be used.'; }
+    return '';
+  });
+  $('[data-m=back]', d).onclick = () => mineForm();
+}
+
 // ---- saving files ------------------------------------------------------------------
 let vault = null; const inClaude = !!(window.claude && window.claude.use);
 if (inClaude) window.claude.use('downloads').then(d => { vault = d; }).catch(() => {});
@@ -1750,7 +2030,9 @@ const ACT = {
   samefields: () => setTarget('New system', S.res.cols),
   addfield: () => dialog('Add a field', txt('n', 'Field name'), 'Add', async f => { const n = f.elements.n.value.trim(); if (!n) return 'Type a name.'; if (S.target.fields.some(x => x.name === n)) return 'That field is already there.'; S.target.fields.push({ name: n, source: '' }); await run('Field added.'); }),
   dropfield: b => { S.target.fields.splice(+b.dataset.k, 1); S.open.clear(); if (!S.target.fields.length) S.target = null; return run('Field removed.'); },
-  cleartarget: () => { S.target = null; S.open.clear(); return run(); },
+  mine: () => mineForm(),
+  unmine: () => { const b = S.before_mine; if (!b) return; S.steps = b.steps; S.target = b.target; S.before_mine = null; S.open.clear(); return run('Back to how it was.'); },
+  cleartarget: () => { S.target = null; S.before_mine = null; S.open.clear(); return run(); },
   lookup: b => chooseFile('.csv,.tsv,.txt,.xlsx,.xlsm', async f => {
     const t = S.target && S.target.fields[+b.dataset.k]; if (!t) return;
     try { const was = t.lookup, r = await call('list', { data: await f.arrayBuffer(), name: f.name, field: t.name, source: t.source }); t.lookup = { file: f.name, ref: r.ref, column: was && r.cols.includes(was.column) ? was.column : r.column };

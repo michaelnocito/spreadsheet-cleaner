@@ -18,7 +18,7 @@ try {
 const call = (op, args) => worker ? new Promise((ok, no) => { waiting.set(++seq, { ok, no, op, args }); worker.postMessage({ id: seq, op, args }); }) : Core.call(op, args);
 
 // ---- state -------------------------------------------------------------------
-const S = { file: null, before: null, safe: [], steps: [], target: null, res: null, tab: 'fix', view: 'cleaned', offset: 0, filter: null, page: null, near: null, format: 'csv', error: '', skipped: new Set(), open: new Set() };
+const S = { file: null, before: null, safe: [], steps: [], target: null, res: null, tab: 'fix', view: 'cleaned', offset: 0, filter: null, page: null, near: null, format: 'csv', error: '', skipped: new Set(), open: new Set(), mine: { system: '', kind: 'contacts', notes: '', cols: true, vals: [], reply: '' }, before_mine: null };
 let sid = 0; const withId = s => ({ id: ++sid, s });
 const plain = () => S.steps.map(x => x.s);
 const SAMPLE = JSON.parse($('#sample').textContent);
@@ -82,11 +82,11 @@ async function addStep(step, note) {
 }
 
 async function openFile(data, name, opts = {}) {
-  S.error = ''; document.body.classList.add('busy');
+  S.error = ''; S.mine.vals = []; document.body.classList.add('busy'); // values are shared only when picked for this file
   try {
     const r = await call('open', { data, name, ...opts });
     Object.assign(S, { file: r.file, before: r.before, safe: r.safe, offset: 0, filter: null, view: 'cleaned', skipped: new Set(), tab: 'fix', open: new Set() });
-    if (!opts.keep) { S.steps = []; S.target = null; }
+    if (!opts.keep) { S.steps = []; S.target = null; S.before_mine = null; }
     if (S.pending) { applySetup(S.pending); S.pending = null; }
     document.body.classList.add('on'); await run(); $('#main').focus({ preventScroll: true }); scrollTo(0, 0);
     say(`${name} is open. ${many(r.file.rows, 'row')}, ${many(r.before.errors + r.before.warnings, 'finding')}.`);
@@ -98,7 +98,7 @@ async function takeFile(f) {
 }
 function applySetup(d) {
   S.steps = d.steps.filter(s => SC.STEPS[s.type]).map(withId);
-  S.target = Array.isArray(d.fields) ? { target: d.target || 'Target system', fields: d.fields.map(f => { const o = { ...f, source: f.source ?? f.name, auto: false }; if (o.lookup) o.lookup = { file: o.lookup.file, column: o.lookup.column }; if (d.key && f.name === d.key) o.unique = o.required = true; delete o.map_file; return o; }) } : null;
+  S.target = Array.isArray(d.fields) ? { target: d.target || 'Target system', fields: d.fields.map(f => { const o = { ...f, source: f.source ?? (d.mine ? '' : f.name), auto: d.mine && !f.source ? undefined : false }; if (o.lookup) o.lookup = { file: o.lookup.file, column: o.lookup.column }; if (d.key && f.name === d.key) o.unique = o.required = true; delete o.map_file; return o; }) } : null;
 }
 function chooseFile(accept, then) { const i = $('#file'); i.value = ''; i.accept = accept; i.onchange = () => { if (i.files[0]) then(i.files[0]); }; i.click(); }
 
@@ -114,6 +114,7 @@ function drawStart() {
     <button type="button" class="btn quiet" data-act="sample">Try it with a sample file</button>
     ${S.pending ? '<p class="tag ok">Setup loaded. Now open the spreadsheet it is for.</p>' : '<button type="button" class="btn quiet" data-act="setup">Open a saved setup</button>'}
   </div>
+  <div class="card mine"><button type="button" class="btn" id="mine" data-act="mine">Make It My Own</button><p>Fit it to the system you are loading into, with the AI chat you already use.</p></div>
   <ul class="gets"><li><b>A file that is ready to load</b><span>With the new system's column names, in its order.</span></li><li><b>A list of rows to fix</b><span>Each with its row number and the reason, so you can send it back.</span></li><li><b>A record of every change</b><span>What each cell was, what it became, and a report to sign.</span></li></ul></div>`;
 }
 
@@ -156,18 +157,20 @@ function issueCard(i) {
   return `<article class="card"><span class="tag ${i.severity === 'error' ? 'bad' : i.severity === 'info' ? 'plain' : ''}">${i.severity === 'error' ? 'Would break the load' : i.severity === 'info' ? 'Good to know' : 'Check'}</span><h3>${esc(plainly(i.title))}</h3><p>${esc(i.detail)}</p>${i.samples.length ? `<p class="ex">${i.samples.slice(0, 4).map(esc).join('<br>')}</p>` : ''}<div class="row">${main}${i.column || ['placeholder', 'excel_errors', 'lone_values', 'row_colors'].includes(i.code) ? btn('show', 'Show rows') : ''}${btn('skip', 'Skip', 'quiet')}</div></article>`;
 }
 
+const ruleWords = f => [f.required && 'required', f.unique && 'no repeats', f.type && f.type !== 'text' && TYPE[f.type].toLowerCase(), f.max_length && `up to ${f.max_length} characters`, f.allowed && f.allowed.length && many(f.allowed.length, 'allowed value'), f.pattern && 'pattern', f.lookup && `in ${f.lookup.file}`, f.default && 'default'].filter(Boolean);
 function matchTab() {
   const T = S.target, r = S.res.target;
   if (!T) return `<h2>What does the new system expect?</h2><p class="lede">Your columns get matched to its fields.</p>
-    <div class="pick"><button type="button" data-act="template"><b>Open its import template</b><span>A CSV or Excel file with its column names on the first row</span></button><button type="button" data-act="typefields"><b>Type or paste the field names</b><span>One on each line</span></button><button type="button" data-act="samefields"><b>Keep my column names</b><span>Then add rules, such as which ones are required</span></button><button type="button" data-act="setup"><b>Open a saved setup</b><span>From an earlier delivery of the same file</span></button></div>`;
+    <div class="pick"><button type="button" data-act="template"><b>Open its import template</b><span>A CSV or Excel file with its column names on the first row</span></button><button type="button" data-act="typefields"><b>Type or paste the field names</b><span>One on each line</span></button><button type="button" data-act="samefields"><b>Keep my column names</b><span>Then add rules, such as which ones are required</span></button><button type="button" id="mine" data-act="mine"><b>Make It My Own</b><span>Have your own AI chat write the fields and rules, then check them here</span></button><button type="button" data-act="setup"><b>Open a saved setup</b><span>From an earlier delivery of the same file</span></button></div>`;
   const found = r.fields.filter(f => f.source).length, cols = S.res.cols;
   return `<div><h2>${found} of ${T.fields.length} fields matched</h2></div><p class="lede">${r.fix ? `${many(r.fix, 'row')} would be refused. Open a field's rules to see why.` : 'Check each match, then add the rules the new system has.'}</p>
   <label class="f">New system<input id="tname" data-ch="tname" value="${esc(T.target)}" maxlength="80"></label>
-  <div class="map">${T.fields.map((f, i) => { const x = r.fields[i], rules = [f.required && 'required', f.unique && 'no repeats', f.type && f.type !== 'text' && TYPE[f.type].toLowerCase(), f.max_length && `up to ${f.max_length} characters`, f.allowed && f.allowed.length && many(f.allowed.length, 'allowed value'), f.pattern && 'pattern', f.lookup && `in ${f.lookup.file}`, f.default && 'default'].filter(Boolean);
+  <div class="map">${T.fields.map((f, i) => { const x = r.fields[i], rules = ruleWords(f);
     return `<div class="fieldrow"><div class="top"><h3>${esc(f.name)}</h3>${x.bad ? `<span class="tag bad">${many(x.bad, 'row')} to fix</span>` : x.source || f.default ? `<span class="tag ok">Ready</span>` : '<span class="tag plain">Empty</span>'}</div>
     <label class="f"><span class="sr">Column for ${esc(f.name)}</span><select id="src-${i}" data-ch="source" data-k="${i}"><option value="">Leave empty</option>${cols.map(c => `<option${c === x.source ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>${x.reason && f.auto !== false ? `<small>${x.reason === 'same name' ? 'Same name.' : `Suggested, ${esc(x.reason)}. Check it.`}</small>` : ''}</label>
     <details data-keep="f${i}"${S.open.has('f' + i) ? ' open' : ''}><summary>Rules${rules.length ? ': ' + esc(rules.join(', ')) : ''}</summary><div>${ruleForm(f, i, x)}</div></details></div>`; }).join('')}</div>
-  <div class="row"><button type="button" class="btn" data-act="addfield">Add a field</button><button type="button" class="btn quiet" data-act="cleartarget">Start over</button></div>
+  <div class="row"><button type="button" class="btn" data-act="addfield">Add a field</button><button type="button" class="btn quiet" data-act="cleartarget">Start over</button><button type="button" class="btn quiet" id="mine" data-act="mine">Make It My Own</button></div>
+  ${S.before_mine ? '<button type="button" class="btn quiet" data-act="unmine">Go back to how it was before Make It My Own</button>' : ''}
   ${r.unused.length ? `<div class="card"><h3>Columns that will not be loaded</h3><p>${r.unused.map(esc).join(', ')}</p></div>` : ''}
   <button type="button" class="btn go big wide" data-tab="get">See what is ready</button>`;
 }
@@ -279,6 +282,65 @@ async function columnMenu(col) {
   d.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) stepForm(b.dataset.t, col); });
 }
 
+// ---- Make It My Own --------------------------------------------------------------------
+/* Ask, copy, paste back, check. The app sends nothing: the person carries the text to a chat and back. */
+async function mineForm() {
+  const M = S.mine, cols = S.file ? S.res.after.columns : null, sets = (cols || []).filter(c => c.type === 'categorical' && c.distinct <= 20), values = {};
+  for (const c of sets) values[c.name] = (await call('column', { name: c.name })).values.slice(0, 20).map(v => v[0]);
+  const d = dialog('Make It My Own', `<p class="help">Your own AI chat writes the setup. The app checks it, and nothing changes until you say so.</p>
+    <h3>1. Say what you need</h3>${txt('system', 'New system', M.system, 'Such as HubSpot, Salesforce, or your own database', 'maxlength="80"')}${sel('kind', 'What you are moving', Mine.KINDS, M.kind)}
+    <label class="f">What it expects, if you know<small>Paste its field list or import rules. Leave it empty to start from the usual fields.</small><textarea name="notes" rows="4" maxlength="20000">${esc(M.notes)}</textarea></label>
+    ${cols ? box('cols', `Include my ${many(cols.length, 'column name')}`, M.cols) + (sets.length ? `<fieldset class="f"><legend>Include the values used in</legend><small>Helps match codes such as A to Active. Skip any that hold names.</small><div class="cols">${sets.map(c => `<label class="check"><input type="checkbox" name="vals" value="${esc(c.name)}"${M.vals.includes(c.name) ? ' checked' : ''}>${esc(c.name)}</label>`).join('')}</div></fieldset>` : '') : '<p class="help">Open your spreadsheet first if you want your columns matched too.</p>'}
+    <h3>2. Copy the request to your AI chat</h3><p class="help" id="holds"></p>
+    <button type="button" class="btn go wide" data-m="copy">Copy the request</button><p class="help" id="copied" role="status"></p>
+    <details data-m="read"><summary>Read it first</summary><textarea id="ask" class="mono" rows="10" readonly aria-label="The request"></textarea></details>
+    <h3>3. Paste the whole reply</h3><label class="f"><span class="sr">The reply</span><textarea name="reply" class="mono" rows="6" spellcheck="false" autocapitalize="off" placeholder="Extra words around the answer are fine">${esc(M.reply)}</textarea></label>`, 'Check the reply', async f => {
+    keep(); const got = Mine.read(M.reply); if (got.error) return got.error;
+    const c = Mine.check(got.setup, S.file ? S.res.cols : null); if (c.error) return [c.error, ...c.left.slice(0, 3)].join(' ');
+    try { await minePreview(c); } catch (e) { return 'That setup could not be tried on your file. Nothing was changed.'; }
+    return '';
+  });
+  d.classList.add('mine-dlg');
+  const f = $('form', d).elements, picks = () => $$('[name=vals]:checked', d), keep = () => { M.system = f.system.value.trim(); M.kind = f.kind.value; M.notes = f.notes.value.trim(); if (f.cols) M.cols = f.cols.checked; if (f.cols) M.vals = picks().map(i => i.value); M.reply = f.reply.value; };
+  const write = () => {
+    keep(); const withCols = cols && M.cols, used = withCols ? M.vals.filter(v => values[v]) : []; $$('[name=vals]', d).forEach(i => { i.disabled = !f.cols.checked; });
+    $('#ask', d).value = Mine.request({ system: M.system, kind: M.kind, notes: M.notes, columns: withCols ? cols.map(c => ({ name: c.name, type: TYPE[c.type].toLowerCase(), values: used.includes(c.name) ? values[c.name] : null })) : null }, $('#format').textContent);
+    $('#holds', d).textContent = `It holds what you typed above${withCols ? used.length ? `, your column names, and the values used in ${list(used)}` : ' and your column names' : ''}. It never holds your rows. The AI service you choose handles what you paste there, so leave out private details.`;
+  };
+  $('form', d).addEventListener('input', e => { if (e.target.id !== 'ask') { write(); $('#copied', d).textContent = ''; } }); write();
+  $('[data-m=copy]', d).onclick = async () => {
+    const a = $('#ask', d); let ok = false;
+    try { await navigator.clipboard.writeText(a.value); ok = true; } catch (e) { $('[data-m=read]', d).open = true; a.focus(); a.select(); try { ok = document.execCommand('copy'); } catch (x) { /* shown below */ } }
+    $('#copied', d).textContent = ok ? 'Copied. Paste it into your AI chat, then bring the whole reply back here.' : 'Your browser did not allow copying. The request is selected below, so copy it from there.';
+  };
+}
+/* The same target for the preview and for real use, so what was shown is what is used. */
+const mineTarget = s => ({ target: s.target, fields: s.fields.map(f => f.source ? { ...f, auto: false } : { ...f, source: '' }) });
+async function minePreview({ setup, notes, left }) {
+  const open = !!S.file, steps = [...plain(), ...setup.steps];
+  let t = open ? await call('trial', { steps, target: mineTarget(setup) }) : null;
+  if (t) {
+    let lost = 0; setup.fields.forEach((f, i) => { const u = new Set(t.fields[i].unknown); if (u.size) { lost += u.size; const m = Object.entries(f.map).filter(([k]) => !u.has(k)); if (m.length) f.map = Object.fromEntries(m); else delete f.map; } });
+    if (lost) left.push(`${many(lost, 'value match', 'value matches')} left out, because your file has no such value.`);
+    setup.fields.forEach((f, i) => { if (f.source && !t.fields[i].source) { left.push(`${f.name}: nothing in your file fills ${f.source}.`); delete f.source; } });
+  }
+  const from = setup.fields.map((f, i) => t ? t.fields[i].source : ''), hits = i => t.changed.filter(c => c[0] === plain().length + i).reduce((a, c) => a + c[1], 0), fills = setup.fields.filter(f => f.default);
+  const d = dialog('Check it before you use it', `<p><b>${esc(setup.target)}</b>: ${many(setup.fields.length, 'field')}${t ? `, ${from.filter(Boolean).length} matched to your columns` : ''}.${t ? ` On your file, ${many(t.ready, 'row')} would be ready and ${num(t.fix)} would need a fix.` : ' Your columns get matched when you open a file.'}</p>
+    ${fills.length ? `<p class="warnbox"><b>It fills in blank cells.</b> ${fills.map(f => `${esc(f.name)} becomes "${esc(f.default)}"`).join(', ')}.</p>` : ''}
+    <h3>Fields</h3><ul class="steps">${setup.fields.map((f, i) => `<li><span>${esc(f.name)}<small>${from[i] ? `From ${esc(from[i])}${f.source ? '' : ', the app\'s own guess'}` : t ? 'No column yet' : ''}${ruleWords(f).length ? `${from[i] || t ? '. ' : ''}Rules: ${esc(ruleWords(f).join(', '))}` : ''}</small>${f.allowed ? `<small>Allowed: ${f.allowed.map(esc).join(', ')}</small>` : ''}${f.pattern ? `<small>Pattern: ${esc(f.pattern)}</small>` : ''}${f.map ? `<small>Matches: ${Object.entries(f.map).map(([a, b]) => `${esc(a)} to ${esc(b)}`).join(', ')}</small>` : ''}</span></li>`).join('')}</ul>
+    ${setup.steps.length ? `<h3>Cleaning steps</h3><ul class="steps">${setup.steps.map((s, i) => `<li><span>${esc(STEP[s.type][2](s))}<small>${hits(i) ? many(hits(i), 'change') : 'Nothing to change'}${s.into ? `. Makes ${esc([].concat(s.into).join(', '))}` : ''}</small></span></li>`).join('')}</ul>` : ''}
+    ${notes.length ? `<h3>Notes from your AI chat</h3><ul class="plainlist">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+    ${left.length ? `<h3>Not used (${left.length})</h3><ul class="plainlist">${left.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+    <p class="help">An AI chat can be wrong about a system's rules, so check them against its import guide.${S.target ? ' Your current fields are kept, and you can go back to them.' : ''}</p><button type="button" class="btn quiet" data-m="back">Back to the request and reply</button>`, 'Use it', async () => {
+    if (!open) { S.pending = { mine: true, steps: [], target: setup.target, fields: setup.fields }; S.error = ''; drawStart(); say('Setup ready. Now open your spreadsheet.'); return ''; }
+    const was = { steps: [...S.steps], target: S.target };
+    S.before_mine = was; S.steps = [...S.steps, ...setup.steps.map(withId)]; S.target = mineTarget(setup); S.tab = 'match'; S.view = 'cleaned'; S.offset = 0; S.filter = null; S.open.clear();
+    if (await run(`${many(setup.fields.length, 'field')} added.`) === false) { const why = S.error; S.steps = was.steps; S.target = was.target; S.before_mine = null; await run(); return why || 'That setup could not be used.'; }
+    return '';
+  });
+  $('[data-m=back]', d).onclick = () => mineForm();
+}
+
 // ---- saving files ------------------------------------------------------------------
 let vault = null; const inClaude = !!(window.claude && window.claude.use);
 if (inClaude) window.claude.use('downloads').then(d => { vault = d; }).catch(() => {});
@@ -322,7 +384,9 @@ const ACT = {
   samefields: () => setTarget('New system', S.res.cols),
   addfield: () => dialog('Add a field', txt('n', 'Field name'), 'Add', async f => { const n = f.elements.n.value.trim(); if (!n) return 'Type a name.'; if (S.target.fields.some(x => x.name === n)) return 'That field is already there.'; S.target.fields.push({ name: n, source: '' }); await run('Field added.'); }),
   dropfield: b => { S.target.fields.splice(+b.dataset.k, 1); S.open.clear(); if (!S.target.fields.length) S.target = null; return run('Field removed.'); },
-  cleartarget: () => { S.target = null; S.open.clear(); return run(); },
+  mine: () => mineForm(),
+  unmine: () => { const b = S.before_mine; if (!b) return; S.steps = b.steps; S.target = b.target; S.before_mine = null; S.open.clear(); return run('Back to how it was.'); },
+  cleartarget: () => { S.target = null; S.before_mine = null; S.open.clear(); return run(); },
   lookup: b => chooseFile('.csv,.tsv,.txt,.xlsx,.xlsm', async f => {
     const t = S.target && S.target.fields[+b.dataset.k]; if (!t) return;
     try { const was = t.lookup, r = await call('list', { data: await f.arrayBuffer(), name: f.name, field: t.name, source: t.source }); t.lookup = { file: f.name, ref: r.ref, column: was && r.cols.includes(was.column) ? was.column : r.column };

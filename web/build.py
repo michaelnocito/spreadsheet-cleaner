@@ -2,6 +2,8 @@
 
     python web/build.py            # writes docs/app/index.html
     python web/build.py --claude OUT.html   # the copy for a Claude artifact
+    python web/build.py --standalone OUT.html  # a file to hand out, still blocked from the network
+    python web/build.py --skill OUT.zip     # the Make It My Own skill for Claude
 
 Everything (engine, fonts, picture, sample) is placed inside the page, so it
 works with no connection and makes no requests.
@@ -12,6 +14,7 @@ from __future__ import annotations
 import base64
 import json
 import sys
+import zipfile
 from pathlib import Path
 
 import yaml
@@ -42,7 +45,7 @@ def data_uri(path: Path, mime: str) -> str:
     return f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode()}"
 
 
-def build(for_claude: bool) -> str:
+def build(for_claude: bool, *, is_standalone: bool = False) -> str:
     read = lambda name: (SRC / name).read_text(encoding="utf-8")  # noqa: E731
     engine = "\n".join(read(n) for n in ("xlsx.js", "engine.js", "report.js", "core.js"))
     version = engine.split("const VERSION = '")[1].split("'")[0]
@@ -57,12 +60,14 @@ def build(for_claude: bool) -> str:
     parts = {
         "<!--HEADER-->": header,
         "<!--CSP-->": "" if for_claude else CSP,
-        "<!--META-->": "" if for_claude else META,
-        "<!--CRUMB-->": "" if for_claude else CRUMB,
-        "<!--FOOTER-->": CLAUDE_FOOTER if for_claude else FOOTER,
+        "<!--META-->": "" if for_claude or is_standalone else META,
+        "<!--CRUMB-->": "" if for_claude or is_standalone else CRUMB,
+        "<!--FOOTER-->": CLAUDE_FOOTER if for_claude or is_standalone else FOOTER,
         "/*CSS*/": css,
         "/*ENGINE*/": engine,
         "/*SAMPLE*/": json.dumps(sample).replace("<", "\\u003c"),
+        "/*FORMAT*/": read("mine_format.txt"),
+        "/*MINE*/": read("mine.js"),
         "/*UI*/": read("ui.js"),
         "/*LOGO*/": logo,
         "@VERSION@": version,
@@ -73,12 +78,37 @@ def build(for_claude: bool) -> str:
     return page
 
 
+SKILL = WEB / "claude-skill/make-it-my-own/SKILL.md"
+
+
+def build_skill() -> str:
+    """The Claude skill, with the same reply format the app puts in its request."""
+    intro = (SRC / "skill_intro.md").read_text(encoding="utf-8")
+    return intro.rstrip() + "\n\n" + (SRC / "mine_format.txt").read_text(encoding="utf-8")
+
+
+def write_skill_zip(out: Path) -> None:
+    """The zip a person uploads to Claude. Fixed dates, so the same text gives the same file."""
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        info = zipfile.ZipInfo("spreadsheet-cleaner-make-it-my-own/SKILL.md", (2026, 12, 29, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        z.writestr(info, build_skill())
+
+
 if __name__ == "__main__":
-    if "--claude" in sys.argv:
+    if "--skill" in sys.argv:
+        out = Path(sys.argv[sys.argv.index("--skill") + 1])
+        write_skill_zip(out)
+    elif "--standalone" in sys.argv:
+        out = Path(sys.argv[sys.argv.index("--standalone") + 1])
+        out.write_text(build(False, is_standalone=True), encoding="utf-8")
+    elif "--claude" in sys.argv:
         out = Path(sys.argv[sys.argv.index("--claude") + 1])
         out.write_text(build(True), encoding="utf-8")
     else:
         out = REPO / "docs/app/index.html"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(build(False), encoding="utf-8")
+        SKILL.parent.mkdir(parents=True, exist_ok=True)
+        SKILL.write_text(build_skill(), encoding="utf-8")
     print(f"Wrote {out} ({out.stat().st_size / 1024:.0f} KB)")

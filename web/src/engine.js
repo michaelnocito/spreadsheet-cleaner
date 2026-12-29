@@ -5,7 +5,7 @@
    Web Worker or in Node. */
 const SC = (() => {
   'use strict';
-  const VERSION = '0.5.2';
+  const VERSION = '0.6.0';
 
   // ---- text ------------------------------------------------------------------
   const WS = '[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
@@ -955,6 +955,6 @@ const SC = (() => {
   const unguard = v => /^'+[=@+\t\r-]/.test(v) ? v.slice(1) : v;
   const toCsv = (head, rows, review = false) => (review ? '\ufeff' : '') + [head, ...rows].map(r => r.length === 1 && String(r[0]) === '' ? '""' : r.map(v => csvCell(review ? guard(String(v)) : String(v))).join(',')).join('\n') + '\n';
 
-  return { VERSION, load, profile, defaultSteps, clean, STEPS, TYPES, DIMS, DIM_LABEL, suggestMapping, prepare, extraRows, isThousands, currencyOf, colorName, nearDuplicates, groupSimilar, count, toCsv, unguard, pyRegex, isExcelError, strip, LoadError,
+  return { VERSION, load, profile, defaultSteps, clean, STEPS, TYPES, DIMS, DIM_LABEL, suggestMapping, prepare, extraRows, isThousands, currencyOf, colorName, nearDuplicates, groupSimilar, count, toCsv, guard, unguard, pyRegex, isExcelError, strip, LoadError,
     _t: { cleanNumber, readDate, strftime, dateOrder, repairEncoding, fingerprint, titleCase, splitName, splitCity, formatPhone, formatState, ratio, infer, isAmbiguousDate } };
 })();

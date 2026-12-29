@@ -71,6 +71,9 @@ architecture and ROADMAP.md for the plan.
 ## Browser app
 
 - Edit `web/src`, then run `python web/build.py`. Never edit `docs/app/index.html`.
+- Make It My Own (`web/src/mine.js`): the app never contacts an AI. A pasted reply is
+  untrusted text. New reply fields need a check there, a line in `mine_format.txt`,
+  and a test in `tests/test_make_it_my_own.py`.
 - Any rule changed in `spreadsheet_cleaner/` is changed in `web/src/engine.js` in
   the same commit, and the other way round. `tests/test_web_parity.py` is the judge.
 - No analytics, fonts, or scripts from outside: the page promises that nothing

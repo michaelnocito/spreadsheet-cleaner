@@ -7,6 +7,7 @@ App brief
 - Core action: open a file and see its problems. One tap, or drop the file.
 - Always in view: the data (beside the tools on a PC, one tap away on a phone).
 - Three places: Fix, Match, Download. Every fix can be undone.
+- Make It My Own: a request to copy, a reply to paste, a check, a preview. The app never contacts an AI. A reply can add fields, rules, matches and the listed steps. It cannot remove data, run code, or replace earlier choices for good.
 - In the way: accounts, uploads, tutorials. There are none.
 
 Site standards on: look, screens, accessibility, words. Off: lessons, sign-in, sync, references.
@@ -14,6 +15,7 @@ Skipped: Analytics, because this page promises that nothing leaves the device.
 Skipped: saving work in the browser, because the files can hold private records. The setup file does that job.
 
 Changelog
+- 0.6.0 (2026-12-29): Make It My Own. Your own AI chat writes the fields and rules for your system, and the app checks the reply.
 - 0.5.2 (2026-12-28): rows that are not records come out, capitals follow the column, 48k and 48000 USD become numbers, row colors and short forms are found, and a field can be checked against another file.
 - 0.5.1 (2026-12-28): Excel errors are reported, long IDs and fractions of a second are kept, and client text cannot run as a formula.
 - 0.5.0 (2026-12-28): first browser version.

@@ -41,6 +41,8 @@ label.f,.f{display:grid;gap:5px;font-weight:600;font-size:15px}.f small,.help{fo
 .drop{border:2px dashed var(--fb);border-radius:24px;background:var(--tile);padding:28px 20px;display:grid;justify-items:center;gap:12px;text-align:center;transition:background .15s}
 .drop.over{background:color-mix(in srgb,var(--fb) 34%,var(--card))}.drop img{width:72px;height:72px;filter:drop-shadow(0 6px 8px rgba(20,40,70,.16))}.drop p{color:var(--ink);font-size:15px}
 .gets{display:grid;gap:14px}.gets li{display:grid;gap:2px;padding-left:16px;border-left:3px solid var(--fb)}.gets b{font-weight:700}.gets span{color:var(--muted);font-size:15px}
+.card.mine{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;max-width:none;padding:14px 16px}.card.mine p{flex:1 1 220px;color:var(--muted);font-size:15px}
+.mine-dlg h3{margin-top:10px}.mono{font-family:ui-monospace,Consolas,Menlo,monospace}.plainlist{display:grid;gap:6px;padding-left:20px;list-style:disc;font-size:15px;color:var(--muted);overflow-wrap:anywhere}.warnbox{background:var(--warm);color:var(--warm-ink);border-radius:14px;padding:12px 16px}dialog .steps li{grid-template-columns:1fr;overflow-wrap:anywhere}
 .err{background:var(--bad-soft);color:var(--bad);border-radius:14px;padding:12px 16px;font-weight:600;display:flex;gap:10px;align-items:center;justify-content:space-between}
 
 /* work */
@@ -90,3 +92,4 @@ body.on{height:100vh;overflow:hidden;display:grid;grid-template-rows:auto auto 1
 @media (prefers-reduced-motion:no-preference){.drop img{animation:fl 5.5s ease-in-out infinite}@keyframes fl{50%{transform:translateY(-6px)}}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
+@media (max-width:640px){.start{gap:20px}.drop img{width:52px;height:52px}.drop{padding-block:20px}}

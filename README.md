@@ -26,6 +26,22 @@ files and fails if a single cell differs.
 
 ---
 
+## Make It My Own
+
+Fit the browser app to the system you are loading into, with the AI chat you already use.
+
+1. Press **Make It My Own** and say what the new system expects.
+2. Copy the request into your AI chat. You can read it first.
+3. Paste the whole reply back. The app checks it and shows what it would do to your file. Then use it, or don't.
+
+The app never contacts an AI. The request holds what you typed and, if you leave the box ticked,
+your column names. The values used in a column go in only when you pick that column, and rows never do.
+A reply can add fields, rules, value matches, and a few cleaning steps. It cannot remove data or run code.
+
+Using Claude? The skill in `web/claude-skill/make-it-my-own/` gives the same reply format.
+
+---
+
 ## Why it exists
 
 Before a data migration, someone has to look at the source file the client sent
