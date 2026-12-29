@@ -33,6 +33,12 @@ from spreadsheet_cleaner.core.models import (
     QualityReport,
     Severity,
 )
+from spreadsheet_cleaner.mapping import (
+    PrepareResult,
+    prepare_table,
+    suggest_mapping,
+    write_prepared,
+)
 from spreadsheet_cleaner.profiling import profile_table
 from spreadsheet_cleaner.validate import (
     ReconcileResult,
@@ -44,7 +50,7 @@ from spreadsheet_cleaner.validate import (
     validate_file,
 )
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 
 def profile(path: str | Path, *, sheet: str | None = None) -> QualityReport:
@@ -67,11 +73,28 @@ def validate(
     return validate_file(path, target, sheet=sheet, version=__version__)
 
 
+def prepare(
+    path: str | Path,
+    schema: str | Path | TargetSchema,
+    *,
+    recipe: Recipe | None = None,
+    sheet: str | None = None,
+) -> PrepareResult:
+    """Clean a file, map it to the target, and split it into ready and to-fix rows."""
+    target = schema if isinstance(schema, TargetSchema) else load_schema(schema)
+    return prepare_table(clean_file(path, recipe=recipe, sheet=sheet).as_table(), target)
+
+
 __all__ = [
     "__version__",
     "profile",
     "clean",
     "validate",
+    "prepare",
+    "prepare_table",
+    "write_prepared",
+    "suggest_mapping",
+    "PrepareResult",
     "reconcile",
     "find_near_duplicates",
     "TargetSchema",

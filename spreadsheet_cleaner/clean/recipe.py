@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from spreadsheet_cleaner.core.models import Dimension, QualityReport
+from spreadsheet_cleaner.core.text import is_phone_name
 
 # Column selector "all" means every column; otherwise an explicit list.
 ALL = "all"
@@ -90,25 +91,48 @@ def load_recipe(path: str | Path) -> Recipe:
 def default_recipe(report: QualityReport) -> Recipe:
     """Build a safe, sensible cleaning recipe from a profile.
 
-    Trims every column, standardizes dates and numbers on the columns that are
-    those types, makes categorical casing consistent, removes exact duplicate
-    rows, and drops empty columns. It never fills missing values or changes
-    text columns' casing - those are judgment calls left to an explicit recipe.
+    Repairs hidden characters and broken encoding where they were found, trims
+    every column, standardizes dates and numbers on the columns that are those
+    types, makes categorical casing consistent, removes exact duplicate rows, and
+    drops empty columns. It never fills missing values, merges records, or
+    guesses at a date that reads two ways in a column that mixes both orders:
+    those are judgment calls left to an explicit recipe.
     """
-    steps: list[Step] = [Step(type="trim_whitespace", columns=ALL)]
+    found = {i.code for i in report.issues}
+    steps: list[Step] = []
+    if "broken_encoding" in found:
+        steps.append(Step(type="fix_encoding", columns=ALL))
+    if "hidden_characters" in found:
+        steps.append(Step(type="remove_hidden_characters", columns=ALL))
+    steps.append(Step(type="trim_whitespace", columns=ALL))
 
-    date_cols = [c.name for c in report.columns if c.inferred_type == "date"]
-    number_cols = [c.name for c in report.columns if c.inferred_type in ("integer", "decimal")]
+    date_cols = [c for c in report.columns if c.inferred_type == "date"]
+    # "555 123 4567" also reads as a number, so phone columns are left out by name.
+    number_cols = [c.name for c in report.columns
+                   if c.inferred_type in ("integer", "decimal") and not is_phone_name(c.name)]
 
     # Standardize casing/spelling on the columns the consistency check flagged,
     # plus any categorical/boolean columns (safe to canonicalize, never free text).
     case_cols = {c.name for c in report.columns if c.inferred_type in ("categorical", "boolean")}
-    case_cols |= {i.column for i in report.issues_for(Dimension.CONSISTENCY) if i.column}
+    case_cols |= {i.column for i in report.issues_for(Dimension.CONSISTENCY)
+                  if i.column and i.code == "casing"}
 
-    if date_cols:
-        steps.append(Step(type="normalize_dates", columns=date_cols, params={"format": "%Y-%m-%d"}))
+    for order in ("month_first", "day_first", "mixed"):
+        names = [c.name for c in date_cols
+                 if (c.date_order or "unknown").replace("unknown", "month_first") == order]
+        if names:
+            params: dict = {"format": "%Y-%m-%d"}
+            if order == "day_first":
+                params["day_first"] = True
+            if order == "mixed":
+                params["ambiguous"] = "keep"
+            steps.append(Step(type="normalize_dates", columns=names, params=params))
     if number_cols:
         steps.append(Step(type="normalize_numbers", columns=number_cols))
+    email_cols = [c.name for c in report.columns if c.inferred_type == "email"]
+    case_cols -= set(email_cols)
+    if email_cols:
+        steps.append(Step(type="normalize_case", columns=email_cols, params={"mode": "lower"}))
     if case_cols:
         steps.append(Step(type="normalize_case", columns=sorted(case_cols), params={"mode": "consistent"}))
 

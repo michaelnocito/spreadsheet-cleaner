@@ -10,6 +10,26 @@ from dataclasses import dataclass, field
 
 
 @dataclass
+class RemovedRow:
+    """A row a step took out, and the row that was kept in its place."""
+
+    source_row: int  # row number in the original file
+    kept_row: int
+    values: dict[str, str]
+
+
+@dataclass
+class CellChange:
+    """One cell, before and after one step."""
+
+    source_row: int
+    column: str
+    before: str
+    after: str
+    step: str
+
+
+@dataclass
 class ChangeRecord:
     """One step's effect on one column (or the whole table)."""
 
@@ -18,6 +38,7 @@ class ChangeRecord:
     changed: int
     detail: str = ""
     samples: list[tuple[str, str]] = field(default_factory=list)
+    removed: list[RemovedRow] = field(default_factory=list)
 
 
 @dataclass
@@ -27,6 +48,7 @@ class ChangeLog:
     rows_after: int = 0
     cols_before: int = 0
     cols_after: int = 0
+    cells: list[CellChange] = field(default_factory=list)
 
     def add(self, record: ChangeRecord) -> None:
         if record.changed > 0 or record.detail:
@@ -35,6 +57,10 @@ class ChangeLog:
     @property
     def total_changes(self) -> int:
         return sum(r.changed for r in self.records)
+
+    @property
+    def removed_rows(self) -> list[RemovedRow]:
+        return [row for record in self.records for row in record.removed]
 
     @property
     def rows_removed(self) -> int:

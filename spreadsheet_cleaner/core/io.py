@@ -2,14 +2,20 @@
 
 Everything is read as strings and blanks are preserved as empty strings, so
 the profiler sees the file exactly as it is - nothing is silently coerced or
-dropped. Handles encoding and delimiter sniffing for CSV, sheet selection for
-Excel, the OneDrive placeholder trap, and leading/trailing/interior blank rows.
+dropped. Handles encoding and delimiter detection for text files, uneven rows,
+title rows above the header, sheet selection for Excel, ZIP codes and IDs whose
+zeros live only in the cell format, the OneDrive placeholder trap, and
+leading/trailing/interior blank rows.
 """
 
 from __future__ import annotations
 
+import csv
+import re
 import zipfile
+from collections import Counter
 from dataclasses import dataclass, field
+from datetime import date, datetime, time
 from pathlib import Path
 
 import pandas as pd
@@ -17,7 +23,12 @@ import pandas as pd
 # Values that read as "present" but almost always mean missing.
 PLACEHOLDER_NULLS = {"na", "n/a", "null", "none", "nil", "-", "--", "?", "."}
 
+TEXT_SUFFIXES = (".csv", ".tsv", ".txt")
+EXCEL_SUFFIXES = (".xlsx", ".xlsm")
+
 _ENCODINGS = ("utf-8-sig", "utf-8", "cp1252", "latin-1")
+_DELIMITERS = (",", ";", "\t", "|")
+_HEADER_SCAN_ROWS = 20
 
 
 class LoadError(Exception):
@@ -31,6 +42,14 @@ class LoadedTable:
     sheet: str | None = None
     sheet_names: list[str] = field(default_factory=list)
     blank_rows_ignored: int = 0
+    header_row: int = 1  # 1-based row of the file that holds the column names
+    # Row number in the original file for each data row, so a problem can be
+    # traced back to the exact line the client sent.
+    row_numbers: list[int] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if len(self.row_numbers) != len(self.frame):
+            self.row_numbers = [i + 2 for i in range(len(self.frame))]
 
     @property
     def rows(self) -> int:
@@ -56,49 +75,84 @@ def is_placeholder_null(value: object) -> bool:
     return str(value).strip().casefold() in PLACEHOLDER_NULLS
 
 
-def _sniff_delimiter(sample: str) -> str:
-    """Pick the delimiter from a fixed candidate set; default to comma.
+# ---- text files --------------------------------------------------------------
 
-    csv.Sniffer (and pandas' sep=None) can latch onto an ordinary letter in
-    single-column files, splitting 'department' into 'depar'/'men'. Restricting
-    candidates to real delimiters avoids that.
+def _pick_delimiter(text: str) -> str:
+    """Pick the delimiter that splits the most lines into the same field count.
+
+    Only real delimiters are candidates, so a single-column file can never be
+    split on an ordinary letter. Ties go to the comma.
     """
-    import csv as _csv
+    lines = text[:65536].splitlines()[:60]
+    best, best_score = ",", 0
+    for delimiter in _DELIMITERS:
+        counts = Counter(
+            len(row) for row in csv.reader(lines, delimiter=delimiter) if len(row) > 1
+        )
+        if not counts:
+            continue
+        width, hits = sorted(counts.items(), key=lambda kv: (-kv[1], -kv[0]))[0]
+        score = hits * 1000 + min(width, 999)
+        if score > best_score:
+            best, best_score = delimiter, score
+    return best
 
-    try:
-        return _csv.Sniffer().sniff(sample, delimiters=",;\t|").delimiter
-    except _csv.Error:
-        return ","
 
-
-def _read_csv(path: Path) -> pd.DataFrame:
-    last_error: Exception | None = None
+def _read_text(path: Path) -> list[list[str]]:
+    text: str | None = None
     for encoding in _ENCODINGS:
         try:
-            sample = path.read_text(encoding=encoding)[:8192]
-            return pd.read_csv(
-                path,
-                dtype=str,
-                sep=_sniff_delimiter(sample),
-                engine="python",
-                keep_default_na=False,
-                na_filter=False,
-                encoding=encoding,
-                skip_blank_lines=False,
-            )
-        except (UnicodeDecodeError, UnicodeError) as exc:
-            last_error = exc
+            text = path.read_text(encoding=encoding)
+            break
+        except (UnicodeDecodeError, UnicodeError):
             continue
-        except pd.errors.EmptyDataError as exc:
-            raise LoadError(f"The file appears to be empty: {path.name}") from exc
-    raise LoadError(
-        f"Could not decode {path.name}. Tried: {', '.join(_ENCODINGS)}."
-    ) from last_error
-
-
-def _read_excel(path: Path, sheet: str | None) -> tuple[pd.DataFrame, list[str], str]:
+    if text is None:  # pragma: no cover - latin-1 decodes any byte
+        raise LoadError(f"Could not decode {path.name}. Tried: {', '.join(_ENCODINGS)}.")
+    if text.strip() == "":
+        raise LoadError(f"The file appears to be empty: {path.name}")
     try:
-        book = pd.ExcelFile(path, engine="openpyxl")
+        with path.open("r", encoding=encoding, newline="") as fh:
+            return [list(row) for row in csv.reader(fh, delimiter=_pick_delimiter(text))]
+    except csv.Error as exc:
+        raise LoadError(f"Could not read {path.name} as a table: {exc}.") from exc
+
+
+# ---- Excel -------------------------------------------------------------------
+
+def _cell_text(value: object, number_format: str) -> str:
+    """The text of one Excel cell, keeping what the person saw where it matters."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if isinstance(value, int):
+        # A "00000" format is how Excel shows ZIP codes and padded IDs. The
+        # zeros are not in the number, so a plain read would lose them.
+        if re.fullmatch(r"0{2,}", number_format or "") and value >= 0:
+            return str(value).zfill(len(number_format))
+        return str(value)
+    if isinstance(value, datetime):
+        return value.strftime("%Y-%m-%d" if value.time() == time(0) else "%Y-%m-%d %H:%M:%S")
+    if isinstance(value, date):
+        return value.isoformat()
+    text = str(value)
+    return "" if text in ("#N/A", "#DIV/0!", "#REF!", "#VALUE!", "#NAME?", "#NULL!", "#NUM!") else text
+
+
+def _open_book(path: Path):
+    from openpyxl import load_workbook
+
+    with path.open("rb") as fh:
+        magic = fh.read(8)
+    if magic.startswith(b"\xd0\xcf\x11\xe0"):
+        raise LoadError(
+            f"{path.name} is password protected or saved in the old .xls format. "
+            "Open it in Excel, remove the password, and save it as .xlsx."
+        )
+    try:
+        return load_workbook(path, read_only=True, data_only=True)
     except zipfile.BadZipFile as exc:
         raise LoadError(
             f"Could not open {path.name}.\n\n"
@@ -107,46 +161,103 @@ def _read_excel(path: Path, sheet: str | None) -> tuple[pd.DataFrame, list[str],
             "'Always keep on this device', wait for the green check, then try "
             "again - or move the project outside OneDrive."
         ) from exc
-
-    sheet_names = list(book.sheet_names)
-    target = sheet if sheet is not None else sheet_names[0]
-    if target not in sheet_names:
-        raise LoadError(
-            f"Sheet '{target}' not found. Available sheets: "
-            f"{', '.join(sheet_names)}."
-        )
-    frame = book.parse(
-        sheet_name=target,
-        dtype=str,
-        keep_default_na=False,
-        na_filter=False,
-    )
-    return frame, sheet_names, target
+    except Exception as exc:
+        raise LoadError(f"Could not open {path.name} as an Excel file: {exc}.") from exc
 
 
-def _drop_blank_rows(frame: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-    """Drop rows whose every cell is missing; return (frame, dropped_count)."""
-    if frame.empty:
-        return frame, 0
-    keep_mask = ~frame.map(is_missing).all(axis=1)
-    dropped = int((~keep_mask).sum())
-    cleaned = frame[keep_mask].reset_index(drop=True)
-    return cleaned, dropped
+def _read_excel(path: Path, sheet: str | None) -> tuple[list[list[str]], list[str], str]:
+    book = _open_book(path)
+    try:
+        sheet_names = [ws.title for ws in book.worksheets]
+        target = sheet if sheet is not None else (sheet_names[0] if sheet_names else "")
+        if target not in sheet_names:
+            raise LoadError(
+                f"Sheet '{target}' not found. Available sheets: {', '.join(sheet_names)}."
+            )
+        worksheet = book[target]
+        worksheet.reset_dimensions()  # some exports record a wrong sheet size
+        rows = [
+            [_cell_text(c.value, getattr(c, "number_format", "") or "") for c in row]
+            for row in worksheet.iter_rows()
+        ]
+    finally:
+        book.close()
+    return rows, sheet_names, target
 
 
-def _normalize(frame: pd.DataFrame) -> pd.DataFrame:
-    """Force every cell to a plain string ('' for missing) and rename blanks."""
-    frame = frame.map(lambda v: "" if is_missing(v) else str(v))
-    frame.columns = [
-        str(c).strip() if str(c).strip() and not str(c).startswith("Unnamed:")
-        else f"(unnamed column {i + 1})"
-        for i, c in enumerate(frame.columns)
-    ]
-    return frame
+# ---- shaping -----------------------------------------------------------------
+
+def detect_header_row(rows: list[list[str]]) -> int:
+    """0-based index of the header row, skipping title lines above the table.
+
+    Conservative on purpose: a row is skipped only when it is nearly empty
+    (one cell, or two in a table of five or more columns) and a fuller row
+    follows. An ordinary file always answers 0.
+    """
+    head = rows[:_HEADER_SCAN_ROWS]
+    filled = [sum(1 for v in row if not is_missing(v)) for row in head]
+    width = max(filled, default=0)
+    if width < 3:
+        return next((i for i, n in enumerate(filled) if n), 0)
+    limit = 2 if width >= 5 else 1
+    for i, n in enumerate(filled):
+        if n > limit:
+            return i
+    return 0
 
 
-def load(path: str | Path, sheet: str | None = None) -> LoadedTable:
-    """Load a CSV or Excel file into a normalized, all-string table."""
+def _column_names(header: list[str], width: int) -> list[str]:
+    names: list[str] = []
+    seen: Counter[str] = Counter()
+    for i in range(width):
+        raw = re.sub(r"\s+", " ", header[i]).strip() if i < len(header) else ""
+        name = raw or f"(unnamed column {i + 1})"
+        base = name
+        while name in names:
+            seen[base] += 1
+            name = f"{base}.{seen[base]}"
+        names.append(name)
+    return names
+
+
+def _shape(rows: list[list[str]], header_index: int) -> tuple[pd.DataFrame, list[int], int]:
+    """Rows to (frame, original row numbers, blank rows ignored)."""
+    header = rows[header_index] if rows else []
+    body = rows[header_index + 1:]
+    while body and all(is_missing(v) for v in body[-1]) and not body[-1]:
+        body = body[:-1]  # the empty line at the end of a text file is not data
+    # Trailing columns with neither a name nor a value are not part of the table.
+    width = max(_used_width(header), max((_used_width(r) for r in body), default=0))
+    data: list[list[str]] = []
+    numbers: list[int] = []
+    blank = 0
+    for offset, row in enumerate(body):
+        cells = [("" if is_missing(v) else str(v)) for v in row[:width]]
+        cells += [""] * (width - len(cells))
+        if any(cells):
+            data.append(cells)
+            numbers.append(header_index + offset + 2)
+        else:
+            blank += 1
+    frame = pd.DataFrame(data, columns=_column_names(header, width), dtype=object)
+    return frame, numbers, blank
+
+
+def _used_width(row: list[str]) -> int:
+    for i in range(len(row), 0, -1):
+        if not is_missing(row[i - 1]):
+            return i
+    return 0
+
+
+def load(
+    path: str | Path, sheet: str | None = None, *, header_row: int | None = None
+) -> LoadedTable:
+    """Load a CSV or Excel file into a normalized, all-string table.
+
+    ``header_row`` is the 1-based row holding the column names. Left out, title
+    lines above the table are detected and skipped.
+    """
     path = Path(path)
     if not path.exists():
         raise LoadError(f"File not found: {path}")
@@ -155,21 +266,25 @@ def load(path: str | Path, sheet: str | None = None) -> LoadedTable:
     sheet_names: list[str] = []
     used_sheet: str | None = None
 
-    if suffix == ".csv":
-        frame = _read_csv(path)
-    elif suffix in (".xlsx", ".xlsm", ".xls"):
-        frame, sheet_names, used_sheet = _read_excel(path, sheet)
+    if suffix in TEXT_SUFFIXES:
+        rows = _read_text(path)
+    elif suffix in EXCEL_SUFFIXES or suffix == ".xls":
+        rows, sheet_names, used_sheet = _read_excel(path, sheet)
     else:
         raise LoadError(
-            f"Unsupported file type '{suffix}'. Use a .csv or .xlsx file."
+            f"Unsupported file type '{suffix}'. Use a .csv, .tsv, .txt, or .xlsx file."
         )
 
-    frame = _normalize(frame)
-    frame, blank_rows = _drop_blank_rows(frame)
+    if header_row is not None and not 1 <= header_row <= max(len(rows), 1):
+        raise LoadError(f"Header row {header_row} is outside the file ({len(rows)} rows).")
+    index = header_row - 1 if header_row is not None else detect_header_row(rows)
+    frame, numbers, blank = _shape(rows, index)
     return LoadedTable(
         frame=frame,
         source=path,
         sheet=used_sheet,
         sheet_names=sheet_names,
-        blank_rows_ignored=blank_rows,
+        blank_rows_ignored=blank,
+        header_row=index + 1,
+        row_numbers=numbers,
     )

@@ -93,6 +93,9 @@ class Issue:
     column: str | None = None
     count: int = 0
     samples: list[str] = field(default_factory=list)
+    code: str = ""  # stable name of the check, for UIs and tests
+    fix: dict | None = None  # a recipe step (as a dict) that repairs this finding
+    fix_is_safe: bool = False  # True when the fix never needs a human decision
 
 
 @dataclass
@@ -116,6 +119,7 @@ class ColumnProfile:
     min_len: int | None = None
     max_len: int | None = None
     formats: list[tuple[str, int]] = field(default_factory=list)
+    date_order: str = ""  # month_first | day_first | mixed | unknown, dates only
 
 
 @dataclass

@@ -21,6 +21,10 @@ Example (YAML):
         allowed: [Engineering, Marketing, Sales, HR]
       - name: region_code
         lookup: { file: regions.csv, column: code }
+      - name: status
+        source: Emp Status            # the column's name in your file
+        map: { A: Active, I: Inactive }  # or map_file: statuses.csv (from, to)
+        default: Active               # used where the source is blank
     settings:
       extra_columns: warn   # ignore | warn | error
 """
@@ -55,6 +59,8 @@ class FieldSpec:
     min: float | None = None
     max: float | None = None
     lookup: Lookup | None = None
+    default: str = ""  # fills blanks, or the whole field when nothing maps to it
+    value_map: dict[str, str] = field(default_factory=dict)  # old value -> new value
 
 
 @dataclass
@@ -68,7 +74,7 @@ class TargetSchema:
         return next((f for f in self.fields if f.name == name), None)
 
 
-def _parse_field(data: dict, key: str | None) -> FieldSpec:
+def _parse_field(data: dict, key: str | None, base: Path = Path(".")) -> FieldSpec:
     if "name" not in data:
         raise ValueError("Every schema field needs a 'name'.")
     name = str(data["name"])
@@ -84,13 +90,20 @@ def _parse_field(data: dict, key: str | None) -> FieldSpec:
         if not isinstance(raw, dict) or "file" not in raw or "column" not in raw:
             raise ValueError(f"Field '{name}': lookup needs 'file' and 'column'.")
         lookup = Lookup(file=str(raw["file"]), column=str(raw["column"]))
+    value_map = {str(k): str(v) for k, v in (data.get("map") or {}).items()}
+    if data.get("map_file"):
+        from spreadsheet_cleaner.clean.steps import load_crosswalk
+
+        map_path = Path(str(data["map_file"]))
+        value_map = {**load_crosswalk(map_path if map_path.is_absolute() else base / map_path),
+                     **value_map}
     allowed = data.get("allowed")
     if allowed is not None:
         allowed = [str(v) for v in allowed]
     is_key = key is not None and name == key
     return FieldSpec(
         name=name,
-        source=str(data.get("source", name)),
+        source=str(data.get("source", name) or ""),
         type=ftype,
         required=bool(data.get("required", False)) or is_key,
         unique=bool(data.get("unique", False)) or is_key,
@@ -101,6 +114,8 @@ def _parse_field(data: dict, key: str | None) -> FieldSpec:
         min=float(data["min"]) if "min" in data else None,
         max=float(data["max"]) if "max" in data else None,
         lookup=lookup,
+        default="" if data.get("default") is None else str(data["default"]),
+        value_map=value_map,
     )
 
 
@@ -119,7 +134,7 @@ def load_schema(path: str | Path) -> TargetSchema:
         raise ValueError(f"Schema {path.name} must be a mapping with a 'fields' list.")
 
     key = data.get("key")
-    fields = [_parse_field(f, key) for f in data["fields"]]
+    fields = [_parse_field(f, key, path.parent) for f in data["fields"]]
     if key is not None and not any(f.name == key for f in fields):
         raise ValueError(f"Schema key '{key}' is not one of the declared fields.")
 

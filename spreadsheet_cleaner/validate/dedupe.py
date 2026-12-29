@@ -52,6 +52,14 @@ def _signature(text: str) -> str:
     return "".join(tokens)
 
 
+def _similarity(a: str, b: str, threshold: float) -> float:
+    """SequenceMatcher ratio, skipping the slow part when it cannot reach the threshold."""
+    matcher = SequenceMatcher(None, a, b, autojunk=False)
+    if matcher.real_quick_ratio() < threshold or matcher.quick_ratio() < threshold:
+        return 0.0
+    return matcher.ratio()
+
+
 def find_near_duplicates(
     frame: pd.DataFrame,
     *,
@@ -98,7 +106,7 @@ def find_near_duplicates(
                     seen_exact.add((a, b))
                     ratio = 1.0
                 else:
-                    ratio = SequenceMatcher(None, texts[a], texts[b]).ratio()
+                    ratio = _similarity(texts[a], texts[b], threshold)
                 if ratio >= threshold:
                     result.pairs.append(NearDuplicatePair(
                         row_a=a + 1,

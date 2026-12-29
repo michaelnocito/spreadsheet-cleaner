@@ -91,7 +91,7 @@ def _present(series) -> list[str]:
     return [str(v).strip() for v in series if str(v).strip() != ""]
 
 
-def _load_lookup_values(spec: FieldSpec, schema: TargetSchema) -> set[str]:
+def load_lookup_values(spec: FieldSpec, schema: TargetSchema) -> set[str]:
     base = schema.path.parent if schema.path else Path(".")
     ref_path = Path(spec.lookup.file)
     if not ref_path.is_absolute():
@@ -104,6 +104,50 @@ def _load_lookup_values(spec: FieldSpec, schema: TargetSchema) -> set[str]:
             f"Available: {', '.join(ref.frame.columns)}."
         )
     return {v.strip() for v in ref.frame[spec.lookup.column] if str(v).strip() != ""}
+
+
+def target_values(frame, spec: FieldSpec) -> list[str] | None:
+    """A target field's values: mapped column, value map, then default.
+
+    ``None`` means nothing feeds the field (no such column and no default).
+    """
+    if spec.source in frame.columns:
+        values = [str(v) for v in frame[spec.source]]
+    elif spec.default != "":
+        values = [""] * len(frame)
+    else:
+        return None
+    if spec.value_map:
+        values = [spec.value_map.get(v, spec.value_map.get(v.strip(), v)) for v in values]
+    return [spec.default if v.strip() == "" else v for v in values]
+
+
+def value_problems(value: str, spec: FieldSpec, lookup: set[str] | None = None) -> list[str]:
+    """Every reason the target would refuse this one value, in plain words."""
+    v = value.strip()
+    if v == "":
+        return [f"{spec.name} is required but blank"] if spec.required else []
+    out: list[str] = []
+    if not _TYPE_TESTS[spec.type](v):
+        out.append(f"{spec.name} is not a valid {spec.type}: {v}")
+    if spec.max_length is not None and len(v) > spec.max_length:
+        out.append(f"{spec.name} is over the limit of {spec.max_length} characters: {v}")
+    if spec.allowed and v not in set(spec.allowed):
+        out.append(f"{spec.name} is not an allowed value: {v}")
+    if spec.pattern and not re.fullmatch(spec.pattern, v):
+        out.append(f"{spec.name} does not match the pattern: {v}")
+    if spec.min is not None or spec.max is not None:
+        try:
+            num = float(types.clean_number(v))
+        except ValueError:
+            num = None
+        if num is not None and spec.min is not None and num < spec.min:
+            out.append(f"{spec.name} is below the minimum of {spec.min:g}: {v}")
+        if num is not None and spec.max is not None and num > spec.max:
+            out.append(f"{spec.name} is over the maximum of {spec.max:g}: {v}")
+    if lookup is not None and v not in lookup:
+        out.append(f"{spec.name} is not in {spec.lookup.file}: {v}")
+    return out
 
 
 def validate_table(
@@ -126,25 +170,28 @@ def validate_table(
     mapped_sources: set[str] = set()
 
     for spec in schema.fields:
-        found = spec.source in frame.columns
+        series = target_values(frame, spec)
+        found = series is not None
         result = FieldResult(name=spec.name, source=spec.source, found=found)
         report.fields.append(result)
 
         if not found:
+            if spec.source == "" and not spec.required:
+                continue  # deliberately left empty
             severity = Severity.ERROR if spec.required else Severity.WARNING
             report.stat(Dimension.STRUCTURE).add(1, 1)
             _add(report, result, Issue(
                 dimension=Dimension.STRUCTURE,
                 severity=severity,
                 column=spec.source,
-                title=f"Target field '{spec.name}' has no source column '{spec.source}'",
+                title=(f"Target field '{spec.name}' has no source column '{spec.source}'"
+                       if spec.source else f"Required field '{spec.name}' has no column matched to it"),
                 detail="Map it to an existing column, or confirm the target allows it to arrive empty.",
                 count=1,
             ))
             continue
 
         mapped_sources.add(spec.source)
-        series = frame[spec.source]
         present = _present(series)
         _check_required(report, result, spec, rows, len(present))
         _check_type(report, result, spec, present)
@@ -344,7 +391,7 @@ def _check_unique(report, result, spec, present) -> None:
 
 
 def _check_lookup(report, result, spec, schema, present) -> None:
-    valid = _load_lookup_values(spec, schema)
+    valid = load_lookup_values(spec, schema)
     orphans = sorted({v for v in present if v not in valid})
     affected = sum(1 for v in present if v not in valid)
     report.stat(Dimension.INTEGRITY).add(affected, len(present))

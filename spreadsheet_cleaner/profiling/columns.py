@@ -69,4 +69,5 @@ def profile_column(name: str, series: pd.Series) -> ColumnProfile:
         min_len=min(lengths) if lengths else None,
         max_len=max(lengths) if lengths else None,
         formats=inference.formats,
+        date_order=types.date_order(present) if inference.inferred_type == "date" else "",
     )
